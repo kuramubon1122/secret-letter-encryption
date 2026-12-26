@@ -347,6 +347,20 @@ export function isShortCloudToken(raw) {
   return compact.startsWith(`${FORMAT_V3}.`);
 }
 
+/**
+ * Resolves a ROSE3. short token to its underlying encrypted ROSE2./ROSE1. payload.
+ * Leaves ROSE2./ROSE1. tokens untouched.
+ * @param {string} armoredOrUrl
+ * @returns {Promise<string>}
+ */
+export async function resolveCipherToken(armoredOrUrl) {
+  const compact = normalizeCipherInput(armoredOrUrl);
+  if (compact.startsWith(`${FORMAT_V3}.`)) {
+    return resolveCloudToken(compact);
+  }
+  return compact;
+}
+
 async function resolveCloudToken(compact) {
   const parts = compact.split('.');
   if (parts.length !== 3 || parts[0] !== FORMAT_V3) {
