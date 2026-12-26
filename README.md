@@ -5,5 +5,6 @@
 - 公開URL: https://encryption.www-co-jp.com/
 - 開封サイトURL: https://decryption.www-co-jp.com/
 - 合言葉・差出人は端末の `localStorage` に保存され、次回アクセス時に自動で読み込まれます。
-- 封をすると `https://decryption.www-co-jp.com/#ROSE2...` 形式の開封リンクをクリップボードへ自動コピーし、開封リンクと暗号文のそれぞれにコピーボタンを表示します。
+- 封をすると `https://decryption.www-co-jp.com/#...` 形式の開封リンクをクリップボードへ自動コピーし、開封リンクと暗号文のそれぞれにコピーボタンを表示します。
+- 写真を同封した場合や長文の場合は、ブラウザ内で暗号化済みのデータのみを無料の一時保管API（`api.pastes.dev`、フォールバック `pastefy.app`・約60日間目安）へ預け、約52文字の短縮リンク（`#ROSE3...`）を作成します（合言葉なしでは復号できません）。
 - 効果音の出典・ライセンス（CC0）は [CREDITS.md](./CREDITS.md) を参照してください。

@@ -7,9 +7,9 @@ const STORAGE_THEME = 'secret-letter:paper-theme';
 const STORAGE_SOUND = 'secret-letter:sound-enabled';
 const STORAGE_PEN_SOUND = 'secret-letter:pen-sound-enabled';
 
-// Target compact byte size so photo + letter URL stays easily shareable
-const PHOTO_TARGET_BYTES = 10_500;
-const PHOTO_MAX_BYTES = 22_000;
+// High-res compact WebP target (uploaded encrypted via ROSE3 so URL stays ~52 chars!)
+const PHOTO_TARGET_BYTES = 45_000;
+const PHOTO_MAX_BYTES = 56_000;
 
 // Timing matched to CSS keyframes & assets/audio/seal-sequence.mp3 (2.85s)
 const TIMING = {
@@ -347,11 +347,12 @@ async function optimizePhotoForUrl(file) {
 
   const mime = supportsWebpEncode() ? 'image/webp' : 'image/jpeg';
   const attempts = [
-    { maxSide: 460, quality: 0.62 },
-    { maxSide: 440, quality: 0.48 },
-    { maxSide: 360, quality: 0.44 },
-    { maxSide: 300, quality: 0.38 },
-    { maxSide: 250, quality: 0.34 },
+    { maxSide: 960, quality: 0.78 },
+    { maxSide: 840, quality: 0.72 },
+    { maxSide: 720, quality: 0.64 },
+    { maxSide: 600, quality: 0.56 },
+    { maxSide: 480, quality: 0.48 },
+    { maxSide: 360, quality: 0.40 },
   ];
 
   const canvas = document.createElement('canvas');
@@ -421,7 +422,7 @@ function initPhotoPicker() {
       attachedPhoto = opt;
       photoThumb.src = opt.previewUrl;
       const fmtLabel = opt.mimeType === 'image/webp' ? 'WebP' : 'JPEG';
-      photoMetaSize.textContent = `約 ${formatKb(opt.bytes.byteLength)}（${fmtLabel}・URL短縮最適化済み）`;
+      photoMetaSize.textContent = `約 ${formatKb(opt.bytes.byteLength)}（${fmtLabel}・短縮URLで送信）`;
       photoPreviewChip.hidden = false;
       announce(`写真を同封しました（約 ${formatKb(opt.bytes.byteLength)}）。`);
     } catch (err) {
@@ -815,6 +816,7 @@ async function handleSealSubmit(event) {
   }
 
   const reduced = reducedMotionQuery.matches;
+  const animStartAt = performance.now();
   populateFoldReplica();
   letterStage.dataset.phase = reduced ? 'stamping' : 'folding';
   playAudio(reduced ? audioSealShort : audioSealFull);
@@ -849,22 +851,34 @@ async function handleSealSubmit(event) {
 
   urlOutput.value = result.url;
   cipherOutput.value = result.cipher;
-  cipherLengthTag.textContent = `${result.cipher.length.toLocaleString('ja-JP')}文字${result.compressed ? '（圧縮済み）' : ''}`;
+  if (result.shortened) {
+    cipherLengthTag.textContent = `${result.cipher.length}文字（短縮ID・${result.retentionLabel}）`;
+  } else {
+    cipherLengthTag.textContent = `${result.cipher.length.toLocaleString('ja-JP')}文字${result.compressed ? '（圧縮済み）' : ''}`;
+  }
 
   const metaParts = [`封緘日時：${formatJapaneseDateTime(result.createdAt)}`];
   if (sender) metaParts.push(`差出人：${sender}`);
   if (attachedPhoto) metaParts.push('写真同封あり');
+  if (result.shortened) {
+    metaParts.push(`${result.retentionLabel}でURL短縮済み（暗号化データのみ保管）`);
+  } else if (result.cloudFallback) {
+    metaParts.push('一時保管へ接続できなかったため完全版URLで作成');
+  }
   sealMetaSummary.textContent = metaParts.join(' ／ ');
 
   let copied = false;
   if (autoCopyPromise) copied = await autoCopyPromise;
   if (!copied) copied = await writeClipboardText(result.url);
 
-  const revealDelay = reduced ? TIMING.REDUCED_SEALED_AT : TIMING.SEALED_AT;
+  const targetDelay = reduced ? TIMING.REDUCED_SEALED_AT : TIMING.SEALED_AT;
+  const remainingDelay = Math.max(0, Math.round(targetDelay - (performance.now() - animStartAt)));
   schedule(() => {
     letterStage.dataset.phase = 'sealed';
     if (copied) {
-      sealStatus.textContent = 'バラの封をして、開封リンクをコピーしました。';
+      sealStatus.textContent = result.shortened
+        ? `バラの封をして、短縮リンク（${result.url.length}文字）をコピーしました。`
+        : 'バラの封をして、開封リンクをコピーしました。';
       sealStatus.dataset.state = 'copied';
     } else {
       sealStatus.textContent = 'バラの封をしました。下のボタンからコピーしてください。';
@@ -875,7 +889,7 @@ async function handleSealSubmit(event) {
     isSealing = false;
     copyUrlBtn.focus({ preventScroll: true });
     announce(sealStatus.textContent);
-  }, revealDelay);
+  }, remainingDelay);
 }
 
 function resetToWriting() {

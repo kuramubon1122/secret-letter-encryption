@@ -2,10 +2,13 @@
  * Client-side authenticated letter encryption using Web Crypto API.
  *
  * Formats supported:
- *  - ROSE2.<base64url> (current):
+ *  - ROSE3.<provider>.<id> (short URL reference to zero-knowledge encrypted ROSE2 blob):
+ *      Ciphertext is encrypted 100% in the browser BEFORE uploading; only opaque
+ *      AES-256-GCM ciphertext is stored temporarily on a CORS-enabled public paste API
+ *      (primary: api.pastes.dev [p], fallback: pastefy.app [f]).
+ *  - ROSE2.<base64url> (inline compact binary + deflate-raw compression):
  *      PBKDF2-HMAC-SHA256 (210,000 iters, 16B salt) -> AES-256-GCM (12B IV, AAD "ROSE2")
- *      Compact binary payload with optional deflate-raw compression, wax color,
- *      stationery theme, seal timestamp, optional sender, and optional encrypted photo.
+ *      Includes wax color, stationery theme, seal timestamp, optional sender, optional photo.
  *  - ROSE1.<base64url> (legacy backward compatibility):
  *      Plain UTF-8 body only (AAD "ROSE1").
  */
@@ -29,6 +32,7 @@ export const PAPER_THEMES = [
 
 const FORMAT_V1 = 'ROSE1';
 const FORMAT_V2 = 'ROSE2';
+const FORMAT_V3 = 'ROSE3';
 const PBKDF2_ITERATIONS = 210_000;
 const SALT_BYTES = 16;
 const IV_BYTES = 12;
@@ -46,6 +50,9 @@ const PHOTO_CODE_TO_MIME = {
   1: 'image/webp',
   2: 'image/jpeg',
 };
+
+const CLOUD_TIMEOUT_MS = 12_000;
+const CLOUD_KEY_PATTERN = /^[A-Za-z0-9_-]{4,40}$/;
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -134,7 +141,7 @@ async function tryCompress(bytes) {
       return { bytes: deflated, compressed: true };
     }
   } catch {
-    // Fall back to uncompressed cleanly
+    // Fall back cleanly
   }
   return { bytes, compressed: false };
 }
@@ -227,19 +234,165 @@ function decodeInnerMetaAndBody(buf) {
   return { body, sender, createdAt, waxColor, paperTheme };
 }
 
+// =========================================================
+// Zero-Knowledge Temporary Cloud Storage (ROSE3)
+// Only already-encrypted ROSE2 ciphertext is ever sent.
+// =========================================================
+async function fetchWithTimeout(url, init = {}, timeoutMs = CLOUD_TIMEOUT_MS) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const CLOUD_PROVIDERS = {
+  // Primary: api.pastes.dev (lucko/bytebin, CORS-native, ~60-90 days retention, text/plain simple request)
+  p: {
+    label: '一時保管（約60日間目安）',
+    async upload(ciphertext) {
+      const res = await fetchWithTimeout('https://api.pastes.dev/post', {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain' },
+        body: ciphertext,
+      });
+      if (!res.ok) throw new Error(`pastes.dev upload HTTP ${res.status}`);
+      const json = await res.json();
+      const key = typeof json?.key === 'string' ? json.key.trim() : '';
+      if (!CLOUD_KEY_PATTERN.test(key)) throw new Error('Invalid key from pastes.dev');
+      return key;
+    },
+    async download(key) {
+      const res = await fetchWithTimeout(`https://api.pastes.dev/${encodeURIComponent(key)}`, {
+        method: 'GET',
+      });
+      if (res.status === 404 || res.status === 410) {
+        throw new Error('この短縮リンクの保管期限が切れているか、データが見つかりませんでした。');
+      }
+      if (!res.ok) {
+        throw new Error('一時保管サーバーから手紙を読み込めませんでした。しばらくしてから再度お試しください。');
+      }
+      return (await res.text()).trim();
+    },
+  },
+  // Fallback: pastefy.app (CORS-native unlisted paste)
+  f: {
+    label: '一時保管（バックアップ）',
+    async upload(ciphertext) {
+      const res = await fetchWithTimeout('https://pastefy.app/api/v2/paste', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          content: ciphertext,
+          title: '',
+          visibility: 'UNLISTED',
+        }),
+      });
+      if (!res.ok) throw new Error(`pastefy upload HTTP ${res.status}`);
+      const json = await res.json();
+      const key = typeof json?.paste?.id === 'string' ? json.paste.id.trim() : '';
+      if (!CLOUD_KEY_PATTERN.test(key)) throw new Error('Invalid key from pastefy');
+      return key;
+    },
+    async download(key) {
+      const res = await fetchWithTimeout(`https://pastefy.app/api/v2/paste/${encodeURIComponent(key)}`, {
+        method: 'GET',
+      });
+      if (res.status === 404 || res.status === 410) {
+        throw new Error('この短縮リンクの保管期限が切れているか、データが見つかりませんでした。');
+      }
+      if (!res.ok) {
+        throw new Error('一時保管サーバーから手紙を読み込めませんでした。しばらくしてから再度お試しください。');
+      }
+      const json = await res.json();
+      if (!json?.exists || typeof json?.content !== 'string') {
+        throw new Error('この短縮リンクの保管期限が切れているか、データが見つかりませんでした。');
+      }
+      return json.content.trim();
+    },
+  },
+};
+
 /**
- * Encrypts a structured letter (body + sender + seal timestamp + style + optional photo).
+ * Stores an already-encrypted ROSE2 string on a zero-knowledge temporary CORS host
+ * and returns a compact ROSE3.<provider>.<id> token (~18 chars).
+ * @param {string} encryptedRose2
+ * @returns {Promise<{ token: string, provider: string, retentionLabel: string }>}
+ */
+export async function storeCipherTemporarily(encryptedRose2) {
+  if (!encryptedRose2.startsWith(`${FORMAT_V2}.`)) {
+    throw new Error('暗号化済みデータのみアップロードできます。');
+  }
+  const order = ['p', 'f'];
+  let lastErr;
+  for (const code of order) {
+    try {
+      const key = await CLOUD_PROVIDERS[code].upload(encryptedRose2);
+      return {
+        token: `${FORMAT_V3}.${code}.${key}`,
+        provider: code,
+        retentionLabel: CLOUD_PROVIDERS[code].label,
+      };
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  throw lastErr || new Error('一時保管APIへの保存に失敗しました。');
+}
+
+export function isShortCloudToken(raw) {
+  const compact = normalizeCipherInput(raw);
+  return compact.startsWith(`${FORMAT_V3}.`);
+}
+
+async function resolveCloudToken(compact) {
+  const parts = compact.split('.');
+  if (parts.length !== 3 || parts[0] !== FORMAT_V3) {
+    throw new Error('短縮リンクの形式が正しくありません。');
+  }
+  const [, code, key] = parts;
+  const provider = CLOUD_PROVIDERS[code];
+  if (!provider || !CLOUD_KEY_PATTERN.test(key)) {
+    throw new Error('短縮リンクの形式が正しくありません。');
+  }
+
+  let fetched;
+  try {
+    fetched = await provider.download(key);
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      throw new Error('一時保管サーバーへの接続がタイムアウトしました。再度お試しください。');
+    }
+    if (err?.message?.includes('保管期限') || err?.message?.includes('一時保管サーバー')) {
+      throw err;
+    }
+    throw new Error('一時保管サーバーから暗号文を取得できませんでした。通信環境をご確認のうえ再度お試しください。');
+  }
+
+  const normalized = normalizeCipherInput(fetched);
+  // Never allow recursive ROSE3 indirection
+  if (!normalized.startsWith(`${FORMAT_V2}.`) && !normalized.startsWith(`${FORMAT_V1}.`)) {
+    throw new Error('一時保管先のデータが破損しているか、有効期限が切れています。');
+  }
+  return normalized;
+}
+
+/**
+ * Encrypts a structured letter into ROSE2 ciphertext, and optionally shortens via
+ * zero-knowledge temporary cloud storage (ROSE3) when a photo is attached or ciphertext is long.
  * @param {object} letter
  * @param {string} letter.body
  * @param {string} [letter.sender]
- * @param {number} [letter.createdAt] - Epoch ms (defaults to Date.now())
+ * @param {number} [letter.createdAt]
  * @param {string} [letter.waxColor]
  * @param {string} [letter.paperTheme]
  * @param {{ bytes: Uint8Array, mimeType: string } | null} [letter.photo]
  * @param {string} passphrase
- * @returns {Promise<{ cipher: string, url: string, createdAt: number, compressed: boolean }>}
+ * @param {{ shortenThreshold?: number, forceShorten?: boolean }} [options]
  */
-export async function sealLetter(letter, passphrase) {
+export async function sealLetter(letter, passphrase, options = {}) {
   assertCryptoAvailable();
   if (!passphrase) {
     throw new Error('合言葉を入力してください。');
@@ -298,17 +451,52 @@ export async function sealLetter(letter, passphrase) {
   combined.set(iv, SALT_BYTES);
   combined.set(ciphertext, SALT_BYTES + IV_BYTES);
 
-  const cipher = `${FORMAT_V2}.${bytesToBase64Url(combined)}`;
+  const inlineCipher = `${FORMAT_V2}.${bytesToBase64Url(combined)}`;
+  const threshold = options.shortenThreshold ?? 600;
+  const shouldShorten = Boolean(options.forceShorten || photo || inlineCipher.length > threshold);
+
+  if (shouldShorten && options.disableCloud !== true) {
+    try {
+      const cloud = await storeCipherTemporarily(inlineCipher);
+      return {
+        cipher: cloud.token,
+        inlineCipher,
+        url: buildOpenUrl(cloud.token),
+        createdAt,
+        compressed,
+        shortened: true,
+        retentionLabel: cloud.retentionLabel,
+        cloudFallback: false,
+      };
+    } catch {
+      // Fall back gracefully to inline ROSE2 so sealing never fails offline
+      return {
+        cipher: inlineCipher,
+        inlineCipher,
+        url: buildOpenUrl(inlineCipher),
+        createdAt,
+        compressed,
+        shortened: false,
+        retentionLabel: '',
+        cloudFallback: true,
+      };
+    }
+  }
+
   return {
-    cipher,
-    url: buildOpenUrl(cipher),
+    cipher: inlineCipher,
+    inlineCipher,
+    url: buildOpenUrl(inlineCipher),
     createdAt,
     compressed,
+    shortened: false,
+    retentionLabel: '',
+    cloudFallback: false,
   };
 }
 
 /**
- * Extracts a ROSE1./ROSE2. token from either a full open URL, a hash fragment, or raw text.
+ * Extracts a ROSE3./ROSE2./ROSE1. token from a full URL, hash fragment, or raw text.
  * @param {string} raw
  * @returns {string}
  */
@@ -330,28 +518,19 @@ export function normalizeCipherInput(raw) {
 }
 
 /**
- * Builds the recipient opening URL with the ciphertext placed safely in the URL fragment.
- * @param {string} cipher
+ * Builds the recipient opening URL with the token placed safely in the URL fragment.
+ * @param {string} token
  * @param {string} [baseUrl]
  * @returns {string}
  */
-export function buildOpenUrl(cipher, baseUrl = DECRYPT_SITE_BASE) {
-  return `${baseUrl}#${cipher}`;
+export function buildOpenUrl(token, baseUrl = DECRYPT_SITE_BASE) {
+  return `${baseUrl}#${token}`;
 }
 
 /**
- * Decrypts a ROSE2. or legacy ROSE1. sealed letter (or full open URL).
+ * Decrypts a ROSE3., ROSE2., or legacy ROSE1. sealed letter (or full open URL).
  * @param {string} armoredOrUrl
  * @param {string} passphrase
- * @returns {Promise<{
- *   body: string,
- *   sender: string,
- *   createdAt: number | null,
- *   waxColor: string,
- *   paperTheme: string,
- *   photo: { bytes: Uint8Array, mimeType: string } | null,
- *   version: number
- * }>}
  */
 export async function openLetter(armoredOrUrl, passphrase) {
   assertCryptoAvailable();
@@ -359,7 +538,11 @@ export async function openLetter(armoredOrUrl, passphrase) {
     throw new Error('合言葉を入力してください。');
   }
 
-  const compact = normalizeCipherInput(armoredOrUrl);
+  let compact = normalizeCipherInput(armoredOrUrl);
+  if (compact.startsWith(`${FORMAT_V3}.`)) {
+    compact = await resolveCloudToken(compact);
+  }
+
   let version = 0;
   let encoded = '';
   let aad = null;
@@ -373,7 +556,7 @@ export async function openLetter(armoredOrUrl, passphrase) {
     encoded = compact.slice(FORMAT_V1.length + 1);
     aad = AAD_V1;
   } else {
-    throw new Error('暗号文の形式が正しくありません（ROSE2. または ROSE1. で始まる文章や開封URLを入力してください）。');
+    throw new Error('暗号文の形式が正しくありません（ROSE3. / ROSE2. / ROSE1. で始まる文章や開封リンクを入力してください）。');
   }
 
   let payload;
@@ -416,7 +599,6 @@ export async function openLetter(armoredOrUrl, passphrase) {
     };
   }
 
-  // Parse ROSE2 binary structure
   if (plainBuf.byteLength < 5) {
     throw new Error('手紙データが破損しています。');
   }
@@ -439,7 +621,6 @@ export async function openLetter(armoredOrUrl, passphrase) {
     if (photoOff + 1 < plainBuf.byteLength) {
       const mimeCode = plainBuf[photoOff];
       const mimeType = PHOTO_CODE_TO_MIME[mimeCode] || 'image/jpeg';
-      // Copy slice into clean detached buffer for Blob creation
       const bytes = plainBuf.slice(photoOff + 1);
       if (bytes.byteLength > 0) {
         photo = { bytes, mimeType };
