@@ -8,4 +8,4 @@ All sound effects bundled in `assets/audio/` were sourced from [Freesound.org](h
 | `traditional stamp.wav` | I.fekry | https://freesound.org/people/I.fekry/sounds/470710/ | Subtle low-passed wooden desk stamp weight layered beneath wax press |
 | `paper - folding 01.wav` | Anthousai | https://freesound.org/people/Anthousai/sounds/398896/ | Letter fold and envelope top-flap fold cues |
 | `Sliding Envelope.wav` | MTJohnson | https://freesound.org/people/MTJohnson/sounds/444431/ | Folded letter sliding into the white envelope |
-| `paper slide.wav` | semccab | https://freesound.org/people/semccab/sounds/154403/ | Soft paper slide cue for unsealing a letter |
+| `Writing with Fountain Pen Nib` | black_trillium | https://freesound.org/people/black_trillium/sounds/397282/ | Optional subtle fountain-pen writing sound (`pen-1..3.mp3`, off by default) |

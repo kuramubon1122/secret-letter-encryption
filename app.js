@@ -1,19 +1,29 @@
-import { sealMessage } from './crypto.js';
+import { sealLetter, WAX_COLORS, PAPER_THEMES } from './crypto.js';
 
 const STORAGE_PASSPHRASE = 'secret-letter:passphrase';
+const STORAGE_SENDER = 'secret-letter:sender';
+const STORAGE_WAX = 'secret-letter:wax-color';
+const STORAGE_THEME = 'secret-letter:paper-theme';
 const STORAGE_SOUND = 'secret-letter:sound-enabled';
+const STORAGE_PEN_SOUND = 'secret-letter:pen-sound-enabled';
 
-// Timing constants matched strictly to CSS keyframes & assets/audio/seal-sequence.mp3 (2.85s)
+// Target compact byte size so photo + letter URL stays easily shareable
+const PHOTO_TARGET_BYTES = 10_500;
+const PHOTO_MAX_BYTES = 22_000;
+
+// Timing matched to CSS keyframes & assets/audio/seal-sequence.mp3 (2.85s)
 const TIMING = {
-  INSERT_AT: 620,    // 0.62s — letter fold finishes, slides down into white envelope
-  CLOSE_AT: 1220,    // 1.22s — top pointed flap folds closed
-  STAMP_AT: 1760,    // 1.76s — melted wax pool + brass stamp drops (impact ~2.05s, release ~2.45s)
-  SEALED_AT: 2740,   // 2.74s — brass stamp lifts away, glint sweeps, result panel appears
+  INSERT_AT: 620,
+  CLOSE_AT: 1220,
+  STAMP_AT: 1760,
+  SEALED_AT: 2740,
   REDUCED_SEALED_AT: 320,
 };
 
 // Elements
 const soundToggle = document.getElementById('sound-toggle');
+const penSoundToggle = document.getElementById('pen-sound-toggle');
+const styleBar = document.getElementById('style-bar');
 
 const letterStage = document.getElementById('letter-stage');
 const sealForm = document.getElementById('seal-form');
@@ -21,28 +31,58 @@ const passphraseInput = document.getElementById('passphrase');
 const togglePassphraseBtn = document.getElementById('toggle-passphrase');
 const clearPassphraseBtn = document.getElementById('clear-passphrase-btn');
 const savedBadge = document.getElementById('saved-badge');
+
+const senderInput = document.getElementById('sender');
+const senderSavedBadge = document.getElementById('sender-saved-badge');
+const clearSenderBtn = document.getElementById('clear-sender-btn');
+
 const letterBodyInput = document.getElementById('letter-body');
 const charCount = document.getElementById('char-count');
 const sealBtn = document.getElementById('seal-btn');
+const waxSealImg = document.getElementById('wax-seal-img');
+
+const photoInput = document.getElementById('photo-input');
+const photoPreviewChip = document.getElementById('photo-preview-chip');
+const photoThumb = document.getElementById('photo-thumb');
+const photoMetaSize = document.getElementById('photo-meta-size');
+const removePhotoBtn = document.getElementById('remove-photo-btn');
+const photoError = document.getElementById('photo-error');
 
 const foldPassphrasePreview = document.getElementById('fold-passphrase-preview');
 const foldBodyTop = document.getElementById('fold-body-top');
 const foldBodyBot = document.getElementById('fold-body-bot');
+const foldSenderPreview = document.getElementById('fold-sender-preview');
+const foldPhotoBadge = document.getElementById('fold-photo-badge');
 
 const sealedResult = document.getElementById('sealed-result');
 const sealStatus = document.getElementById('seal-status');
+const sealMetaSummary = document.getElementById('seal-meta-summary');
+const urlOutput = document.getElementById('url-output');
 const cipherOutput = document.getElementById('cipher-output');
-const copyBtn = document.getElementById('copy-btn');
+const cipherLengthTag = document.getElementById('cipher-length-tag');
+const copyUrlBtn = document.getElementById('copy-url-btn');
+const copyCipherBtn = document.getElementById('copy-cipher-btn');
 const rewriteBtn = document.getElementById('rewrite-btn');
 
 const audioSealFull = document.getElementById('audio-seal-full');
 const audioSealShort = document.getElementById('audio-seal-short');
+const penAudios = [
+  document.getElementById('audio-pen-1'),
+  document.getElementById('audio-pen-2'),
+  document.getElementById('audio-pen-3'),
+].filter(Boolean);
 const srAnnouncer = document.getElementById('sr-announcer');
 
 const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 let activeTimers = [];
 let isSealing = false;
 let soundEnabled = true;
+let penSoundEnabled = false;
+let selectedWax = 'crimson';
+let selectedTheme = 'classic';
+let attachedPhoto = null; // { bytes: Uint8Array, mimeType: string, previewUrl: string }
+let lastPenAt = 0;
+let penIdx = 0;
 
 // =========================================================
 // Safe localStorage helpers
@@ -67,13 +107,11 @@ function storageSet(key, value) {
 function storageRemove(key) {
   try {
     localStorage.removeItem(key);
-  } catch {
-    // Ignore storage errors (private mode / quota restrictions)
-  }
+  } catch {}
 }
 
 // =========================================================
-// Sound controls
+// Sound controls (Seal SFX ON by default; Fountain Pen SFX OFF by default)
 // =========================================================
 function updateSoundUI() {
   soundToggle.setAttribute('aria-pressed', String(soundEnabled));
@@ -81,16 +119,29 @@ function updateSoundUI() {
     'aria-label',
     soundEnabled ? '効果音をオフにする' : '効果音をオンにする',
   );
+  penSoundToggle.setAttribute('aria-pressed', String(penSoundEnabled));
+  penSoundToggle.setAttribute(
+    'aria-label',
+    penSoundEnabled ? '筆記音をオフにする' : '筆記音をオンにする',
+  );
 }
 
 function initSound() {
-  const saved = storageGet(STORAGE_SOUND);
-  soundEnabled = saved !== '0';
+  soundEnabled = storageGet(STORAGE_SOUND) !== '0';
+  penSoundEnabled = storageGet(STORAGE_PEN_SOUND) === '1';
   updateSoundUI();
+
   soundToggle.addEventListener('click', () => {
     soundEnabled = !soundEnabled;
     storageSet(STORAGE_SOUND, soundEnabled ? '1' : '0');
     updateSoundUI();
+  });
+
+  penSoundToggle.addEventListener('click', () => {
+    penSoundEnabled = !penSoundEnabled;
+    storageSet(STORAGE_PEN_SOUND, penSoundEnabled ? '1' : '0');
+    updateSoundUI();
+    if (penSoundEnabled) playPenStroke();
   });
 }
 
@@ -99,14 +150,8 @@ function playAudio(audioEl) {
   try {
     audioEl.currentTime = 0;
     const p = audioEl.play();
-    if (p && typeof p.catch === 'function') {
-      p.catch(() => {
-        // Autoplay or codec restriction — keep visual flow uninterrupted.
-      });
-    }
-  } catch {
-    // Ignore playback errors in restricted environments.
-  }
+    if (p?.catch) p.catch(() => {});
+  } catch {}
 }
 
 function stopSealAudio() {
@@ -115,14 +160,66 @@ function stopSealAudio() {
     try {
       el.pause();
       el.currentTime = 0;
-    } catch {
-      // Ignore
-    }
+    } catch {}
   }
 }
 
+function playPenStroke() {
+  if (!penSoundEnabled || penAudios.length === 0) return;
+  const now = performance.now();
+  if (now - lastPenAt < 115) return;
+  lastPenAt = now;
+  const el = penAudios[penIdx % penAudios.length];
+  penIdx = (penIdx + 1) % penAudios.length;
+  try {
+    el.volume = 0.55;
+    el.currentTime = 0;
+    const p = el.play();
+    if (p?.catch) p.catch(() => {});
+  } catch {}
+}
+
 // =========================================================
-// Passphrase persistence (saved on device, auto-loaded on visit)
+// Wax Color & Stationery Theme Selection
+// =========================================================
+function applyWaxColor(id) {
+  const found = WAX_COLORS.find((c) => c.id === id) || WAX_COLORS[0];
+  selectedWax = found.id;
+  document.body.dataset.wax = found.id;
+  waxSealImg.src = found.image;
+  const radio = document.getElementById(`wax-${found.id}`);
+  if (radio) radio.checked = true;
+  storageSet(STORAGE_WAX, found.id);
+}
+
+function applyPaperTheme(id) {
+  const found = PAPER_THEMES.find((t) => t.id === id) || PAPER_THEMES[0];
+  selectedTheme = found.id;
+  document.body.dataset.theme = found.id;
+  const radio = document.getElementById(`theme-${found.id}`);
+  if (radio) radio.checked = true;
+  storageSet(STORAGE_THEME, found.id);
+}
+
+function initStyleControls() {
+  applyWaxColor(storageGet(STORAGE_WAX) || 'crimson');
+  applyPaperTheme(storageGet(STORAGE_THEME) || 'classic');
+
+  document.querySelectorAll('input[name="waxColor"]').forEach((input) => {
+    input.addEventListener('change', () => {
+      if (input.checked) applyWaxColor(input.value);
+    });
+  });
+
+  document.querySelectorAll('input[name="paperTheme"]').forEach((input) => {
+    input.addEventListener('change', () => {
+      if (input.checked) applyPaperTheme(input.value);
+    });
+  });
+}
+
+// =========================================================
+// Passphrase & Sender persistence (saved on device, auto-loaded)
 // =========================================================
 function syncSavedPassphraseUI() {
   const hasValue = passphraseInput.value.length > 0;
@@ -130,24 +227,39 @@ function syncSavedPassphraseUI() {
   clearPassphraseBtn.hidden = !hasValue;
 }
 
+function syncSavedSenderUI() {
+  const hasValue = senderInput.value.trim().length > 0;
+  senderSavedBadge.hidden = !hasValue;
+  clearSenderBtn.hidden = !hasValue;
+}
+
 function persistPassphrase(value) {
-  if (value.length > 0) {
-    storageSet(STORAGE_PASSPHRASE, value);
-  } else {
-    storageRemove(STORAGE_PASSPHRASE);
-  }
+  if (value.length > 0) storageSet(STORAGE_PASSPHRASE, value);
+  else storageRemove(STORAGE_PASSPHRASE);
   syncSavedPassphraseUI();
 }
 
-function initPassphrase() {
-  const stored = storageGet(STORAGE_PASSPHRASE);
-  if (stored !== null && stored.length > 0) {
-    passphraseInput.value = stored;
-  }
+function persistSender(value) {
+  if (value.trim().length > 0) storageSet(STORAGE_SENDER, value);
+  else storageRemove(STORAGE_SENDER);
+  syncSavedSenderUI();
+}
+
+function initPersistedInputs() {
+  const storedPass = storageGet(STORAGE_PASSPHRASE);
+  if (storedPass) passphraseInput.value = storedPass;
   syncSavedPassphraseUI();
+
+  const storedSender = storageGet(STORAGE_SENDER);
+  if (storedSender) senderInput.value = storedSender;
+  syncSavedSenderUI();
 
   passphraseInput.addEventListener('input', () => {
     persistPassphrase(passphraseInput.value);
+  });
+
+  senderInput.addEventListener('input', () => {
+    persistSender(senderInput.value);
   });
 
   clearPassphraseBtn.addEventListener('click', () => {
@@ -157,6 +269,14 @@ function initPassphrase() {
     syncAria(passphraseInput);
     announce('端末に保存されていた合言葉を消去しました。');
     passphraseInput.focus();
+  });
+
+  clearSenderBtn.addEventListener('click', () => {
+    senderInput.value = '';
+    storageRemove(STORAGE_SENDER);
+    syncSavedSenderUI();
+    announce('端末に保存されていた差出人を消去しました。');
+    senderInput.focus();
   });
 
   togglePassphraseBtn.addEventListener('click', () => {
@@ -171,15 +291,172 @@ function initPassphrase() {
 }
 
 // =========================================================
-// Character counter
+// Adaptive Photo Compression (WebP preferred, EXIF stripped, compact URL)
+// =========================================================
+let cachedWebpSupport;
+function supportsWebpEncode() {
+  if (cachedWebpSupport !== undefined) return cachedWebpSupport;
+  try {
+    const c = document.createElement('canvas');
+    c.width = 2;
+    c.height = 2;
+    cachedWebpSupport = c.toDataURL('image/webp').startsWith('data:image/webp');
+  } catch {
+    cachedWebpSupport = false;
+  }
+  return cachedWebpSupport;
+}
+
+function canvasToBlob(canvas, mime, quality) {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => (blob ? resolve(blob) : reject(new Error('画像の変換に失敗しました。'))),
+      mime,
+      quality,
+    );
+  });
+}
+
+async function decodeImageFile(file) {
+  if (typeof createImageBitmap === 'function') {
+    try {
+      return await createImageBitmap(file, { imageOrientation: 'from-image' });
+    } catch {
+      // Fall back to <img> decoding
+    }
+  }
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('画像を読み込めませんでした。'));
+      el.src = url;
+    });
+    return img;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+async function optimizePhotoForUrl(file) {
+  const source = await decodeImageFile(file);
+  const srcW = source.width || source.naturalWidth;
+  const srcH = source.height || source.naturalHeight;
+  if (!srcW || !srcH) throw new Error('画像のサイズを読み取れませんでした。');
+
+  const mime = supportsWebpEncode() ? 'image/webp' : 'image/jpeg';
+  const attempts = [
+    { maxSide: 460, quality: 0.62 },
+    { maxSide: 440, quality: 0.48 },
+    { maxSide: 360, quality: 0.44 },
+    { maxSide: 300, quality: 0.38 },
+    { maxSide: 250, quality: 0.34 },
+  ];
+
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  let bestBlob = null;
+
+  try {
+    for (const { maxSide, quality } of attempts) {
+      const scale = Math.min(1, maxSide / Math.max(srcW, srcH));
+      canvas.width = Math.max(1, Math.round(srcW * scale));
+      canvas.height = Math.max(1, Math.round(srcH * scale));
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+
+      const blob = await canvasToBlob(canvas, mime, quality);
+      if (!bestBlob || blob.size < bestBlob.size) {
+        bestBlob = blob;
+      }
+      if (blob.size <= PHOTO_TARGET_BYTES) {
+        break;
+      }
+    }
+  } finally {
+    source.close?.();
+  }
+
+  if (!bestBlob || bestBlob.size > PHOTO_MAX_BYTES) {
+    throw new Error('写真のサイズが大きすぎます。別の写真でお試しください。');
+  }
+
+  const bytes = new Uint8Array(await bestBlob.arrayBuffer());
+  const previewUrl = URL.createObjectURL(bestBlob);
+  return { bytes, mimeType: bestBlob.type || mime, previewUrl };
+}
+
+function clearAttachedPhoto() {
+  if (attachedPhoto?.previewUrl) {
+    URL.revokeObjectURL(attachedPhoto.previewUrl);
+  }
+  attachedPhoto = null;
+  photoInput.value = '';
+  photoThumb.removeAttribute('src');
+  photoMetaSize.textContent = '';
+  photoPreviewChip.hidden = true;
+  photoError.hidden = true;
+}
+
+function formatKb(bytes) {
+  return `${(bytes / 1024).toFixed(1)} KB`;
+}
+
+function initPhotoPicker() {
+  photoInput.addEventListener('change', async () => {
+    photoError.hidden = true;
+    const file = photoInput.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      photoError.textContent = '画像ファイルを選択してください。';
+      photoError.hidden = false;
+      photoInput.value = '';
+      return;
+    }
+
+    try {
+      if (attachedPhoto?.previewUrl) URL.revokeObjectURL(attachedPhoto.previewUrl);
+      const opt = await optimizePhotoForUrl(file);
+      attachedPhoto = opt;
+      photoThumb.src = opt.previewUrl;
+      const fmtLabel = opt.mimeType === 'image/webp' ? 'WebP' : 'JPEG';
+      photoMetaSize.textContent = `約 ${formatKb(opt.bytes.byteLength)}（${fmtLabel}・URL短縮最適化済み）`;
+      photoPreviewChip.hidden = false;
+      announce(`写真を同封しました（約 ${formatKb(opt.bytes.byteLength)}）。`);
+    } catch (err) {
+      clearAttachedPhoto();
+      photoError.textContent = err?.message || '写真を読み込めませんでした。';
+      photoError.hidden = false;
+    }
+  });
+
+  removePhotoBtn.addEventListener('click', () => {
+    clearAttachedPhoto();
+    announce('同封写真を外しました。');
+  });
+}
+
+// =========================================================
+// Character counter + Optional Fountain Pen typing sound
 // =========================================================
 function updateCharCount() {
   const len = [...letterBodyInput.value].length;
   charCount.textContent = `${len}文字`;
 }
 
+function initWritingSound() {
+  letterBodyInput.addEventListener('input', (event) => {
+    updateCharCount();
+    const t = event.inputType || '';
+    if (t.startsWith('insert') || t === 'insertCompositionText') {
+      playPenStroke();
+    }
+  });
+}
+
 // =========================================================
-// Modern validation & ARIA sync (per Modern Web Guidance)
+// Validation & ARIA sync (Modern Web Guidance)
 // =========================================================
 const supportsUserInvalid = CSS.supports('selector(:user-invalid)');
 const dirtyState = new WeakMap();
@@ -233,10 +510,9 @@ function announceFieldError(el) {
 }
 
 function isFieldUserInvalid(el) {
-  if (supportsUserInvalid) {
-    return el.matches(':user-invalid');
-  }
-  return el.classList.contains('user-invalid-fallback');
+  return supportsUserInvalid
+    ? el.matches(':user-invalid')
+    : el.classList.contains('user-invalid-fallback');
 }
 
 function updateFallbackValidity(el) {
@@ -247,7 +523,7 @@ function updateFallbackValidity(el) {
 }
 
 function syncAria(el, shouldAnnounce = false) {
-  if (!el?.matches?.('input, select, textarea')) return;
+  if (!el?.matches?.('input, textarea')) return;
   const invalid = isFieldUserInvalid(el);
   if (invalid) {
     if (shouldAnnounce && !announcedFields.has(el)) {
@@ -336,7 +612,7 @@ function initValidation() {
 }
 
 // =========================================================
-// Clipboard copy helper (Async Clipboard + legacy fallback)
+// Clipboard Copy Helpers (Invoker Commands + Fallback)
 // =========================================================
 function legacyCopy(text) {
   const previousFocus = document.activeElement;
@@ -360,14 +636,11 @@ async function writeClipboardText(text) {
     try {
       await navigator.clipboard.writeText(text);
       return true;
-    } catch {
-      // Fall through to legacyCopy
-    }
+    } catch {}
   }
   return legacyCopy(text);
 }
 
-// Single copy button wiring using Invoker Commands + fallback (no double-fire)
 const tipTimers = new WeakMap();
 let lastTipMessage = '';
 
@@ -404,7 +677,7 @@ async function copyFromTarget(button, target) {
   reportCopy(button, ok);
 }
 
-function initCopyCommand() {
+function initCopyCommands() {
   if ('CommandEvent' in window) {
     document.addEventListener(
       'command',
@@ -427,7 +700,7 @@ function initCopyCommand() {
 }
 
 // =========================================================
-// Folding sheet snapshot (mirrors BOTH passphrase & body together)
+// Folding sheet snapshot
 // =========================================================
 function populateFoldReplica() {
   const pass = passphraseInput.value;
@@ -443,6 +716,24 @@ function populateFoldReplica() {
 
   foldBodyTop.textContent = firstHalf || letterBodyInput.value.slice(0, 60);
   foldBodyBot.textContent = rest;
+
+  const sender = senderInput.value.trim();
+  foldSenderPreview.textContent = sender ? `${sender} より・封` : '封';
+  foldPhotoBadge.hidden = !attachedPhoto;
+}
+
+function formatJapaneseDateTime(ms) {
+  try {
+    return new Intl.DateTimeFormat('ja-JP', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(new Date(ms));
+  } catch {
+    return new Date(ms).toLocaleString('ja-JP');
+  }
 }
 
 // =========================================================
@@ -454,8 +745,7 @@ function clearTimers() {
 }
 
 function schedule(fn, ms) {
-  const id = setTimeout(fn, ms);
-  activeTimers.push(id);
+  activeTimers.push(setTimeout(fn, ms));
 }
 
 async function handleSealSubmit(event) {
@@ -465,8 +755,7 @@ async function handleSealSubmit(event) {
   trimWhitespaceCustomCheck(passphraseInput, '空白のみの合言葉は使用できません。');
   trimWhitespaceCustomCheck(letterBodyInput, '本文を入力してください。');
 
-  const valid = sealForm.checkValidity();
-  if (!valid) {
+  if (!sealForm.checkValidity()) {
     const firstInvalid = sealForm.querySelector(':invalid');
     if (firstInvalid) {
       if (!supportsUserInvalid) {
@@ -480,26 +769,40 @@ async function handleSealSubmit(event) {
   }
 
   const passphrase = passphraseInput.value;
+  const sender = senderInput.value.trim();
   const body = letterBodyInput.value;
   persistPassphrase(passphrase);
+  persistSender(senderInput.value);
 
   isSealing = true;
   sealBtn.disabled = true;
   sealedResult.hidden = true;
   sealStatus.textContent = '';
   sealStatus.removeAttribute('data-state');
+  styleBar.dataset.locked = 'true';
   clearTimers();
 
-  // Start encrypting immediately while preserving transient user activation for Safari clipboard!
-  const cipherPromise = sealMessage(body, passphrase);
+  const sealPromise = sealLetter(
+    {
+      body,
+      sender,
+      createdAt: Date.now(),
+      waxColor: selectedWax,
+      paperTheme: selectedTheme,
+      photo: attachedPhoto
+        ? { bytes: attachedPhoto.bytes, mimeType: attachedPhoto.mimeType }
+        : null,
+    },
+    passphrase,
+  );
 
-  // Attempt ClipboardItem promise write synchronously in click gesture where supported
+  // Auto-copy the OPEN URL (not raw ciphertext) synchronously where ClipboardItem is supported
   let autoCopyPromise = null;
   if (navigator.clipboard?.write && typeof ClipboardItem === 'function') {
     try {
       const item = new ClipboardItem({
-        'text/plain': cipherPromise.then(
-          (text) => new Blob([text], { type: 'text/plain' }),
+        'text/plain': sealPromise.then(
+          (res) => new Blob([res.url], { type: 'text/plain' }),
         ),
       });
       autoCopyPromise = navigator.clipboard
@@ -511,8 +814,6 @@ async function handleSealSubmit(event) {
     }
   }
 
-  // Trigger visual & sound choreography only after encryption starts cleanly
-  let cipherText;
   const reduced = reducedMotionQuery.matches;
   populateFoldReplica();
   letterStage.dataset.phase = reduced ? 'stamping' : 'folding';
@@ -521,15 +822,22 @@ async function handleSealSubmit(event) {
   if (!reduced) {
     schedule(() => { letterStage.dataset.phase = 'inserting'; }, TIMING.INSERT_AT);
     schedule(() => { letterStage.dataset.phase = 'closing'; }, TIMING.CLOSE_AT);
-    schedule(() => { letterStage.dataset.phase = 'stamping'; }, TIMING.STAMP_AT);
+    schedule(() => {
+      letterStage.dataset.phase = 'stamping';
+      if (navigator.vibrate) {
+        setTimeout(() => navigator.vibrate?.(18), 260);
+      }
+    }, TIMING.STAMP_AT);
   }
 
+  let result;
   try {
-    cipherText = await cipherPromise;
+    result = await sealPromise;
   } catch (err) {
     clearTimers();
     stopSealAudio();
     letterStage.dataset.phase = 'writing';
+    styleBar.dataset.locked = 'false';
     sealBtn.disabled = false;
     isSealing = false;
     sealStatus.textContent = err?.message || '暗号化に失敗しました。';
@@ -539,31 +847,33 @@ async function handleSealSubmit(event) {
     return;
   }
 
-  cipherOutput.value = cipherText;
+  urlOutput.value = result.url;
+  cipherOutput.value = result.cipher;
+  cipherLengthTag.textContent = `${result.cipher.length.toLocaleString('ja-JP')}文字${result.compressed ? '（圧縮済み）' : ''}`;
 
-  // Complete auto-copy (if ClipboardItem path wasn't used or failed, try writeText / legacyCopy)
+  const metaParts = [`封緘日時：${formatJapaneseDateTime(result.createdAt)}`];
+  if (sender) metaParts.push(`差出人：${sender}`);
+  if (attachedPhoto) metaParts.push('写真同封あり');
+  sealMetaSummary.textContent = metaParts.join(' ／ ');
+
   let copied = false;
-  if (autoCopyPromise) {
-    copied = await autoCopyPromise;
-  }
-  if (!copied) {
-    copied = await writeClipboardText(cipherText);
-  }
+  if (autoCopyPromise) copied = await autoCopyPromise;
+  if (!copied) copied = await writeClipboardText(result.url);
 
   const revealDelay = reduced ? TIMING.REDUCED_SEALED_AT : TIMING.SEALED_AT;
   schedule(() => {
     letterStage.dataset.phase = 'sealed';
     if (copied) {
-      sealStatus.textContent = 'バラの封をして、暗号文をクリップボードにコピーしました。';
+      sealStatus.textContent = 'バラの封をして、開封リンクをコピーしました。';
       sealStatus.dataset.state = 'copied';
     } else {
-      sealStatus.textContent = 'バラの封をしました。下の「コピー」ボタンから暗号文をコピーしてください。';
+      sealStatus.textContent = 'バラの封をしました。下のボタンからコピーしてください。';
       sealStatus.dataset.state = 'warn';
     }
     sealedResult.hidden = false;
     sealBtn.disabled = false;
     isSealing = false;
-    copyBtn.focus({ preventScroll: true });
+    copyUrlBtn.focus({ preventScroll: true });
     announce(sealStatus.textContent);
   }, revealDelay);
 }
@@ -574,17 +884,26 @@ function resetToWriting() {
   isSealing = false;
   sealBtn.disabled = false;
   sealedResult.hidden = true;
+  urlOutput.value = '';
   cipherOutput.value = '';
-  copyBtn.removeAttribute('data-copied');
-  copyBtn.removeAttribute('data-failed');
+  sealMetaSummary.textContent = '';
+  copyUrlBtn.removeAttribute('data-copied');
+  copyUrlBtn.removeAttribute('data-failed');
+  copyCipherBtn.removeAttribute('data-copied');
+  copyCipherBtn.removeAttribute('data-failed');
+  clearAttachedPhoto();
 
-  // Preserve saved passphrase across native form.reset() (which clears :user-invalid cleanly)
+  // Preserve saved passphrase & sender across native form.reset() (clears :user-invalid)
   const savedPass = passphraseInput.value;
+  const savedSender = senderInput.value;
   sealForm.reset();
   passphraseInput.value = savedPass;
+  senderInput.value = savedSender;
   syncSavedPassphraseUI();
+  syncSavedSenderUI();
   updateCharCount();
 
+  styleBar.dataset.locked = 'false';
   letterStage.dataset.phase = 'writing';
   letterBodyInput.setCustomValidity('');
   letterBodyInput.classList.remove('user-invalid-fallback', 'user-valid-fallback');
@@ -593,7 +912,6 @@ function resetToWriting() {
   letterBodyInput.focus();
 }
 
-// Keyboard convenience: Ctrl/Cmd+Enter inside letter body submits (IME-safe)
 function initKeyboardShortcuts() {
   letterBodyInput.addEventListener('keydown', (event) => {
     if (event.isComposing || event.keyCode === 229) return;
@@ -608,12 +926,14 @@ function initKeyboardShortcuts() {
 // Init
 // =========================================================
 initSound();
-initPassphrase();
+initStyleControls();
+initPersistedInputs();
+initPhotoPicker();
+initWritingSound();
 updateCharCount();
 initValidation();
-initCopyCommand();
+initCopyCommands();
 initKeyboardShortcuts();
 
-letterBodyInput.addEventListener('input', updateCharCount);
 sealForm.addEventListener('submit', handleSealSubmit);
 rewriteBtn.addEventListener('click', resetToWriting);

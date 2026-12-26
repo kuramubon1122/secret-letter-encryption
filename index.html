@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="合言葉で手紙に鍵をかけ、バラのシーリングワックス付き白封筒に封をする暗号化レターアプリ。">
+  <meta name="description" content="合言葉で手紙や写真に鍵をかけ、選んだ色のバラのシーリングワックス付き白封筒に封をして開封リンクを作成するサイト。">
   <title>封書 — バラのシーリング付き暗号レター</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500&family=Shippori+Mincho:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./styles.css">
 </head>
-<body>
+<body data-wax="crimson" data-theme="classic">
   <div class="desk-texture" aria-hidden="true"></div>
   <div class="desk-vignette" aria-hidden="true"></div>
 
@@ -26,6 +26,16 @@
     </div>
 
     <div class="header-actions">
+      <button type="button" id="pen-sound-toggle" class="icon-btn" aria-pressed="false" aria-label="筆記音をオンにする">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m12 19 7-7 3 3-7 7-3-3Z"/>
+          <path d="m18 13-1.5-7.5L2 2l3.5 14.5L13 18l5-5Z"/>
+          <path d="m2 2 7.586 7.586"/>
+          <circle cx="11" cy="11" r="1.5"/>
+        </svg>
+        <span class="toggle-label">筆記音</span>
+      </button>
+
       <button type="button" id="sound-toggle" class="icon-btn" aria-pressed="true" aria-label="効果音をオフにする">
         <svg class="icon-sound-on" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M11 5 6 9H3v6h3l5 4V5Z"/>
@@ -37,29 +47,75 @@
           <path d="m22 9-6 6"/>
           <path d="m16 9 6 6"/>
         </svg>
-        <span class="sound-label">音</span>
+        <span class="toggle-label">効果音</span>
       </button>
     </div>
   </header>
 
   <main class="desk-main" id="main-content">
-    <!-- Unified Write + Seal Stage -->
     <section id="write-section" class="stage-section" aria-labelledby="write-heading">
       <h2 id="write-heading" class="visually-hidden">手紙に鍵をかけて封をする</h2>
 
+      <!-- Tactile Stationery & Wax Seal Customizer -->
+      <div id="style-bar" class="style-bar">
+        <fieldset class="style-group wax-picker">
+          <legend>シーリング色</legend>
+          <div class="swatch-list">
+            <input type="radio" id="wax-crimson" name="waxColor" value="crimson" class="visually-hidden" checked>
+            <label for="wax-crimson" class="swatch swatch-crimson" title="深紅">
+              <span class="visually-hidden">深紅</span>
+            </label>
+
+            <input type="radio" id="wax-rose" name="waxColor" value="rose" class="visually-hidden">
+            <label for="wax-rose" class="swatch swatch-rose" title="アンティークローズ">
+              <span class="visually-hidden">アンティークローズ</span>
+            </label>
+
+            <input type="radio" id="wax-gold" name="waxColor" value="gold" class="visually-hidden">
+            <label for="wax-gold" class="swatch swatch-gold" title="琥珀金">
+              <span class="visually-hidden">琥珀金</span>
+            </label>
+
+            <input type="radio" id="wax-navy" name="waxColor" value="navy" class="visually-hidden">
+            <label for="wax-navy" class="swatch swatch-navy" title="夜紺">
+              <span class="visually-hidden">夜紺</span>
+            </label>
+
+            <input type="radio" id="wax-forest" name="waxColor" value="forest" class="visually-hidden">
+            <label for="wax-forest" class="swatch swatch-forest" title="深緑">
+              <span class="visually-hidden">深緑</span>
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset class="style-group theme-picker">
+          <legend>便箋</legend>
+          <div class="theme-list">
+            <input type="radio" id="theme-classic" name="paperTheme" value="classic" class="visually-hidden" checked>
+            <label for="theme-classic" class="theme-pill">生成り罫線</label>
+
+            <input type="radio" id="theme-washi" name="paperTheme" value="washi" class="visually-hidden">
+            <label for="theme-washi" class="theme-pill">白和紙</label>
+
+            <input type="radio" id="theme-botanical" name="paperTheme" value="botanical" class="visually-hidden">
+            <label for="theme-botanical" class="theme-pill">ボタニカル</label>
+
+            <input type="radio" id="theme-midnight" name="paperTheme" value="midnight" class="visually-hidden">
+            <label for="theme-midnight" class="theme-pill">月夜</label>
+          </div>
+        </fieldset>
+      </div>
+
       <div id="letter-stage" class="letter-stage" data-phase="writing">
-        <!-- Back desk shadow underneath the envelope -->
         <div class="stage-envelope-shadow" aria-hidden="true"></div>
 
-        <!-- Realistic White Cotton Envelope (assembled behind/around the letter during animation) -->
+        <!-- Realistic White Cotton Envelope -->
         <div id="envelope" class="envelope" aria-hidden="true">
-          <!-- Back exterior + delicate blush-ivory inner liner -->
           <div class="env-back">
             <div class="env-liner"></div>
             <div class="env-inner-grain"></div>
           </div>
 
-          <!-- Pocket slot where the folded letter slides in -->
           <div class="env-pocket-clip">
             <div id="sliding-packet" class="sliding-packet">
               <div class="packet-fold-line"></div>
@@ -70,7 +126,6 @@
             </div>
           </div>
 
-          <!-- Left, right, bottom white cotton envelope flaps -->
           <div class="env-front">
             <div class="env-flap-left"></div>
             <div class="env-flap-right"></div>
@@ -78,10 +133,8 @@
             <div class="env-crease-overlay"></div>
           </div>
 
-          <!-- Soft cast shadow under closed top flap -->
           <div class="env-flap-shadow"></div>
 
-          <!-- Pointed Top Flap (3D hinged fold from open 180deg -> closed 0deg) -->
           <div class="env-flap-top-wrap">
             <div class="env-flap-top">
               <div class="env-flap-top-inner"></div>
@@ -89,16 +142,15 @@
             </div>
           </div>
 
-          <!-- Melted wax pool + embossed realistic crimson rose wax seal -->
+          <!-- Melted wax pool + embossed realistic rose wax seal (dynamically switches among 5 colors) -->
           <div class="wax-seal-anchor">
             <div class="wax-pool"></div>
             <div class="wax-seal-disc" id="wax-seal-disc">
-              <img src="./assets/images/rose-wax-seal.png" alt="" class="wax-seal-img" width="160" height="160" draggable="false">
+              <img id="wax-seal-img" src="./assets/images/wax-crimson.png" alt="" class="wax-seal-img" width="160" height="160" draggable="false">
               <div class="wax-seal-glint"></div>
             </div>
           </div>
 
-          <!-- Antique turned-wood & brass wax seal stamp that descends, presses, and lifts -->
           <div class="brass-stamper" id="brass-stamper">
             <div class="stamper-shadow"></div>
             <div class="stamper-body">
@@ -112,7 +164,7 @@
           </div>
         </div>
 
-        <!-- Folding 3-panel visual replica of the live letter (passphrase + body together) -->
+        <!-- 3-Panel Folding Visual Replica (Passphrase + Sender + Body fold TOGETHER) -->
         <div id="fold-letter" class="fold-letter" aria-hidden="true">
           <div class="fold-panel fold-panel-top">
             <div class="fold-paper-grain"></div>
@@ -141,70 +193,91 @@
             <div class="fold-panel-content">
               <div id="fold-body-bot" class="fold-body-lines fold-body-lines-cont"></div>
               <div class="fold-signature-line">
+                <span id="fold-photo-badge" class="fold-photo-badge" hidden>写真同封</span>
                 <span class="fold-sig-dash"></span>
-                <span>封</span>
+                <span id="fold-sender-preview">封</span>
               </div>
             </div>
             <div class="fold-shade"></div>
           </div>
         </div>
 
-        <!-- Live Stationery Letter Form (BOTH passphrase & body sit together on one sheet) -->
+        <!-- Live Stationery Letter Form -->
         <form id="seal-form" class="letter-card" novalidate>
           <div class="letter-border" aria-hidden="true"></div>
+          <div class="botanical-corners" aria-hidden="true"></div>
 
-          <!-- Passphrase Field -->
-          <div class="field-group field-passphrase">
-            <div class="field-label-row">
-              <label for="passphrase">合言葉</label>
-              <span id="saved-badge" class="saved-badge" hidden>端末に保存済み</span>
-              <button type="button" id="clear-passphrase-btn" class="text-link-btn" hidden>消去</button>
+          <!-- Passphrase + Sender Row -->
+          <div class="meta-fields">
+            <div class="field-group field-passphrase">
+              <div class="field-label-row">
+                <label for="passphrase">合言葉</label>
+                <span id="saved-badge" class="saved-badge" hidden>端末に保存済み</span>
+                <button type="button" id="clear-passphrase-btn" class="text-link-btn" hidden>消去</button>
+              </div>
+              <p id="passphrase-hint" class="field-hint">
+                端末内に保存され、次回アクセス時に自動で読み込まれます。
+              </p>
+              <div class="passphrase-control">
+                <input
+                  type="password"
+                  id="passphrase"
+                  name="passphrase"
+                  autocomplete="off"
+                  autocorrect="off"
+                  autocapitalize="none"
+                  spellcheck="false"
+                  enterkeyhint="next"
+                  required
+                  placeholder="二人だけの合言葉"
+                  aria-describedby="passphrase-hint"
+                  data-error="passphrase-error"
+                >
+                <button
+                  type="button"
+                  id="toggle-passphrase"
+                  class="toggle-visibility-btn"
+                  aria-pressed="false"
+                  aria-label="合言葉を表示する"
+                >
+                  <svg class="icon-eye" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5-9.5-6.5-9.5-6.5Z"/>
+                    <circle cx="12" cy="12" r="2.75"/>
+                  </svg>
+                  <svg class="icon-eye-off" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 3l18 18"/>
+                    <path d="M10.58 10.58A2.75 2.75 0 0 0 13.42 13.42"/>
+                    <path d="M9.88 5.09A9.6 9.6 0 0 1 12 4.86c6 0 9.5 7.14 9.5 7.14a16.8 16.8 0 0 1-3.16 4.19"/>
+                    <path d="M6.61 6.61A16.9 16.9 0 0 0 2.5 12s3.5 7.14 9.5 7.14a9.4 9.4 0 0 0 4.39-1.08"/>
+                  </svg>
+                </button>
+              </div>
+              <div id="passphrase-error" class="error-msg">
+                <span role="img" aria-label="エラー">⚠</span> 合言葉を入力してください。
+              </div>
             </div>
-            <p id="passphrase-hint" class="field-hint">
-              入力した内容はこの端末に保存され、次回アクセス時に自動で読み込まれます。
-            </p>
-            <div class="passphrase-control">
+
+            <div class="field-group field-sender">
+              <div class="field-label-row">
+                <label for="sender">差出人 <span class="optional-tag">任意</span></label>
+                <span id="sender-saved-badge" class="saved-badge" hidden>端末に保存済み</span>
+                <button type="button" id="clear-sender-btn" class="text-link-btn" hidden>消去</button>
+              </div>
               <input
-                type="password"
-                id="passphrase"
-                name="passphrase"
-                autocomplete="off"
-                autocorrect="off"
-                autocapitalize="none"
-                spellcheck="false"
+                type="text"
+                id="sender"
+                name="sender"
+                maxlength="60"
+                autocomplete="nickname"
                 enterkeyhint="next"
-                required
-                placeholder="二人だけの合言葉"
-                aria-describedby="passphrase-hint"
-                data-error="passphrase-error"
+                placeholder="あなたの名前（次回も自動で入ります）"
               >
-              <button
-                type="button"
-                id="toggle-passphrase"
-                class="toggle-visibility-btn"
-                aria-pressed="false"
-                aria-label="合言葉を表示する"
-              >
-                <svg class="icon-eye" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5-9.5-6.5-9.5-6.5Z"/>
-                  <circle cx="12" cy="12" r="2.75"/>
-                </svg>
-                <svg class="icon-eye-off" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M3 3l18 18"/>
-                  <path d="M10.58 10.58A2.75 2.75 0 0 0 13.42 13.42"/>
-                  <path d="M9.88 5.09A9.6 9.6 0 0 1 12 4.86c6 0 9.5 7.14 9.5 7.14a16.8 16.8 0 0 1-3.16 4.19"/>
-                  <path d="M6.61 6.61A16.9 16.9 0 0 0 2.5 12s3.5 7.14 9.5 7.14a9.4 9.4 0 0 0 4.39-1.08"/>
-                </svg>
-              </button>
-            </div>
-            <div id="passphrase-error" class="error-msg">
-              <span role="img" aria-label="エラー">⚠</span> 合言葉を入力してください。
             </div>
           </div>
 
           <hr class="stationery-divider" aria-hidden="true">
 
-          <!-- Letter Body Field -->
+          <!-- Letter Body -->
           <div class="field-group field-body">
             <div class="field-label-row">
               <label for="letter-body">本文</label>
@@ -213,7 +286,7 @@
             <textarea
               id="letter-body"
               name="letterBody"
-              rows="8"
+              rows="7"
               required
               enterkeyhint="enter"
               placeholder="ここに手紙を書いてください……"
@@ -222,6 +295,29 @@
             <div id="letter-body-error" class="error-msg">
               <span role="img" aria-label="エラー">⚠</span> 本文を入力してください。
             </div>
+          </div>
+
+          <!-- Optional Encrypted Photo Attachment -->
+          <div class="photo-attach-row">
+            <input type="file" id="photo-input" accept="image/*" class="visually-hidden">
+            <label for="photo-input" id="photo-pick-label" class="photo-pick-btn">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="5" width="18" height="14" rx="2"/>
+                <circle cx="9" cy="10" r="1.5"/>
+                <path d="m21 15-4.5-4.5L7 20"/>
+              </svg>
+              <span>写真を1枚同封する（任意）</span>
+            </label>
+
+            <div id="photo-preview-chip" class="photo-preview-chip" hidden>
+              <img id="photo-thumb" class="photo-thumb" src="" alt="同封する写真のプレビュー">
+              <div class="photo-meta">
+                <span class="photo-meta-title">暗号化して同封</span>
+                <span id="photo-meta-size" class="photo-meta-size"></span>
+              </div>
+              <button type="button" id="remove-photo-btn" class="photo-remove-btn" aria-label="同封写真を外す">外す</button>
+            </div>
+            <p id="photo-error" class="error-msg photo-error" role="alert" hidden></p>
           </div>
 
           <div class="seal-action-row">
@@ -238,40 +334,77 @@
         </form>
       </div>
 
-      <!-- Sealed Result Panel (appears AFTER sealing; holds the SINGLE Copy Button) -->
+      <!-- Sealed Result Panel: Open URL + Ciphertext, EACH with its own Copy Button -->
       <div id="sealed-result" class="sealed-result" hidden>
         <p id="seal-status" class="seal-status" role="status" aria-live="polite"></p>
+        <p id="seal-meta-summary" class="seal-meta-summary"></p>
 
-        <div class="cipher-row">
-          <div class="cipher-field-wrap">
-            <label for="cipher-output" class="visually-hidden">暗号化された手紙の文章</label>
-            <textarea id="cipher-output" class="cipher-output" readonly rows="3" spellcheck="false"></textarea>
+        <!-- 1. Open URL (Auto-copied to clipboard) -->
+        <div class="result-block">
+          <div class="result-block-header">
+            <label for="url-output" class="result-block-label">開封リンク（URL）</label>
+            <span class="auto-copy-tag">自動コピー対象</span>
           </div>
+          <div class="cipher-row">
+            <div class="cipher-field-wrap">
+              <textarea id="url-output" class="cipher-output" readonly rows="2" spellcheck="false"></textarea>
+            </div>
+            <span class="copy">
+              <button
+                type="button"
+                id="copy-url-btn"
+                class="copy-button copy-button-primary"
+                command="--copy"
+                commandfor="url-output"
+              >
+                <span class="copy-icon-wrap" aria-hidden="true">
+                  <svg class="icon-copy" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="9" y="9" width="12" height="12" rx="2"/>
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                  </svg>
+                  <svg class="icon-check" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="m5 12.5 4.5 4.5L19 7.5"/>
+                  </svg>
+                </span>
+                <span>URLをコピー</span>
+              </button>
+              <span class="tip" role="status"></span>
+            </span>
+          </div>
+        </div>
 
-          <!-- The ONE copy button -->
-          <span class="copy">
-            <button
-              type="button"
-              id="copy-btn"
-              class="copy-button"
-              command="--copy"
-              commandfor="cipher-output"
-              aria-describedby="copy-label-context"
-            >
-              <span class="copy-icon-wrap" aria-hidden="true">
-                <svg class="icon-copy" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                  <rect x="9" y="9" width="12" height="12" rx="2"/>
-                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
-                </svg>
-                <svg class="icon-check" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="m5 12.5 4.5 4.5L19 7.5"/>
-                </svg>
-              </span>
-              <span class="copy-btn-text">コピー</span>
-            </button>
-            <span class="tip" role="status"></span>
-          </span>
-          <span id="copy-label-context" class="visually-hidden">暗号化された文章をクリップボードへコピーします</span>
+        <!-- 2. Raw Ciphertext -->
+        <div class="result-block">
+          <div class="result-block-header">
+            <label for="cipher-output" class="result-block-label">暗号文</label>
+            <span id="cipher-length-tag" class="length-tag"></span>
+          </div>
+          <div class="cipher-row">
+            <div class="cipher-field-wrap">
+              <textarea id="cipher-output" class="cipher-output" readonly rows="2" spellcheck="false"></textarea>
+            </div>
+            <span class="copy">
+              <button
+                type="button"
+                id="copy-cipher-btn"
+                class="copy-button"
+                command="--copy"
+                commandfor="cipher-output"
+              >
+                <span class="copy-icon-wrap" aria-hidden="true">
+                  <svg class="icon-copy" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="9" y="9" width="12" height="12" rx="2"/>
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                  </svg>
+                  <svg class="icon-check" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="m5 12.5 4.5 4.5L19 7.5"/>
+                  </svg>
+                </span>
+                <span>暗号文をコピー</span>
+              </button>
+              <span class="tip" role="status"></span>
+            </span>
+          </div>
         </div>
 
         <div class="sealed-footer-actions">
@@ -282,14 +415,16 @@
   </main>
 
   <footer class="site-footer">
-    <p>本文の暗号化はブラウザ内（Web Crypto API）で完結します。</p>
+    <p>本文・差出人・封緘日時・同封写真はブラウザ内（Web Crypto API）で暗号化されます。</p>
   </footer>
 
-  <!-- Hidden audio elements (works on both HTTP and file://) -->
+  <!-- Hidden audio elements -->
   <audio id="audio-seal-full" preload="auto" src="./assets/audio/seal-sequence.mp3"></audio>
   <audio id="audio-seal-short" preload="auto" src="./assets/audio/wax-stamp.mp3"></audio>
+  <audio id="audio-pen-1" preload="auto" src="./assets/audio/pen-1.mp3"></audio>
+  <audio id="audio-pen-2" preload="auto" src="./assets/audio/pen-2.mp3"></audio>
+  <audio id="audio-pen-3" preload="auto" src="./assets/audio/pen-3.mp3"></audio>
 
-  <!-- Centralized polite live region for validation & status announcements -->
   <div id="sr-announcer" aria-live="polite" class="visually-hidden"></div>
 
   <script type="module" src="./app.js"></script>
