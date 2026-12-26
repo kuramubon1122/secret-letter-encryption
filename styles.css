@@ -1,0 +1,1537 @@
+:root {
+  color-scheme: light;
+
+  /* Surfaces: warm linen writing desk + cotton white stationery */
+  --desk-top: #eee8dd;
+  --desk-mid: #e4dbcc;
+  --desk-edge: #d3c7b4;
+  --paper: #fdfbf7;
+  --paper-rule: #eae1d3;
+  --paper-border: #d9cebc;
+
+  /* White envelope palette with crisp directional shading */
+  --env-white: #fefdfb;
+  --env-light: #faf8f3;
+  --env-side-l: #f3efe8;
+  --env-side-r: #ebe5da;
+  --env-bottom: #f7f4ee;
+  --env-top-out: #fcfaf6;
+  --env-liner-a: #f4ebe4;
+  --env-liner-b: #e7d9cf;
+  --env-crease: rgba(116, 98, 76, 0.22);
+
+  /* Ink & accents */
+  --ink: #2b241f;
+  --ink-muted: #66584b;
+  --ink-subtle: #75675a;
+  --wax: #8d1929;
+  --wax-bright: #ae2638;
+  --wax-deep: #5e0d18;
+  --brass: #b78d4b;
+  --brass-dark: #7d5c28;
+  --error: #a52422;
+  --error-bg: #fbeceb;
+  --success: #2a5d3b;
+  --focus: #8d1929;
+
+  /* Typography */
+  --font-serif: "Shippori Mincho", "Yu Mincho", "Hiragino Mincho ProN", Georgia, serif;
+  --font-sans: "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  /* Motion */
+  --ease-paper: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --ease-stamp: linear(
+    0, 0.09 8%, 0.42 22%, 0.96 42%, 1.04 52%, 0.99 68%, 1.005 84%, 1
+  );
+  --ease-bounce-soft: linear(
+    0, 0.24 14%, 0.68 32%, 1.04 52%, 0.98 70%, 1.01 86%, 1
+  );
+
+  /* Stage geometry */
+  --env-w: min(440px, 88vw);
+  --env-h: calc(var(--env-w) * 0.64);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html {
+  font-size: 16px;
+}
+
+body {
+  margin: 0;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-sans);
+  color: var(--ink);
+  background: radial-gradient(ellipse 110% 85% at 28% 18%, var(--desk-top), var(--desk-mid) 58%, var(--desk-edge));
+  overflow-x: clip;
+  position: relative;
+}
+
+/* Subtle organic linen / stone grain across desk surface */
+.desk-texture {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.35;
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      rgba(120, 102, 80, 0.03) 0 1px,
+      transparent 1px 4px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(120, 102, 80, 0.025) 0 1px,
+      transparent 1px 4px
+    ),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.28'/%3E%3C/svg%3E");
+  mix-blend-mode: multiply;
+}
+
+.desk-vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background: radial-gradient(circle at 50% 42%, transparent 48%, rgba(72, 56, 38, 0.14) 100%);
+}
+
+/* Visually hidden accessibility utility */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* Focus outlines */
+:where(button, input, textarea, [tabindex]):focus-visible {
+  outline: 2.5px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* =========================================================
+   Header
+   ========================================================= */
+.site-header {
+  position: relative;
+  z-index: 2;
+  width: min(760px, 100%);
+  margin: 0 auto;
+  padding: 1.25rem 1.25rem 0.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.brand-seal {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, var(--wax-bright), var(--wax) 58%, var(--wax-deep));
+  color: #f8e9e4;
+  display: grid;
+  place-items: center;
+  box-shadow:
+    inset 0 1px 2px rgba(255, 224, 218, 0.4),
+    0 2px 6px rgba(68, 22, 26, 0.28);
+}
+
+.brand h1 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 600;
+  font-size: 1.35rem;
+  letter-spacing: 0.16em;
+  color: var(--ink);
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.icon-btn {
+  appearance: none;
+  min-inline-size: 40px;
+  min-block-size: 40px;
+  padding: 0 0.65rem;
+  border-radius: 999px;
+  border: 1px solid rgba(130, 112, 88, 0.26);
+  background: rgba(255, 253, 249, 0.62);
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.28rem;
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.icon-btn:hover {
+  background: rgba(255, 253, 249, 0.9);
+}
+
+.icon-btn[aria-pressed="true"] .icon-sound-off,
+.icon-btn[aria-pressed="false"] .icon-sound-on {
+  display: none;
+}
+
+.icon-btn[aria-pressed="false"] {
+  color: var(--ink-subtle);
+  opacity: 0.8;
+}
+
+/* =========================================================
+   Main Stage
+   ========================================================= */
+.desk-main {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  width: min(680px, 100%);
+  margin: 0 auto;
+  padding: 0.85rem 1.25rem 2.25rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.stage-section {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5rem;
+}
+
+.letter-stage {
+  position: relative;
+  width: 100%;
+  min-height: 430px;
+  display: grid;
+  place-items: center;
+  perspective: 1400px;
+  transition: min-height 0.42s var(--ease-paper);
+}
+
+/* =========================================================
+   Live Letter Card (Passphrase + Body TOGETHER on one sheet)
+   ========================================================= */
+.letter-card {
+  position: relative;
+  z-index: 3;
+  width: min(560px, 100%);
+  padding: 2rem 2.1rem 1.85rem;
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(155deg, rgba(255, 255, 255, 0.88) 0%, rgba(250, 245, 236, 0.48) 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.95' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)' opacity='0.055'/%3E%3C/svg%3E");
+  border: 1px solid rgba(196, 182, 162, 0.72);
+  border-radius: 3px;
+  box-shadow:
+    0 1px 1px rgba(255, 255, 255, 0.9) inset,
+    0 2px 5px rgba(58, 43, 28, 0.08),
+    0 16px 38px rgba(58, 43, 28, 0.13);
+  transition: opacity 0.28s ease;
+}
+
+.letter-border {
+  position: absolute;
+  inset: 9px;
+  border: 1px solid rgba(190, 174, 150, 0.42);
+  pointer-events: none;
+  border-radius: 1px;
+}
+
+.letter-stage[data-phase="folding"] .letter-card,
+.letter-stage[data-phase="inserting"] .letter-card,
+.letter-stage[data-phase="closing"] .letter-card,
+.letter-stage[data-phase="stamping"] .letter-card {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.12s ease, visibility 0s linear 0.12s;
+}
+
+.letter-stage[data-phase="sealed"] .letter-card {
+  display: none;
+}
+
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  position: relative;
+}
+
+.field-label-row {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+label {
+  font-family: var(--font-serif);
+  font-size: 0.98rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.saved-badge {
+  font-size: 0.72rem;
+  color: var(--success);
+  background: rgba(42, 93, 59, 0.09);
+  border: 1px solid rgba(42, 93, 59, 0.22);
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  line-height: 1.4;
+}
+
+.text-link-btn {
+  appearance: none;
+  margin-inline-start: auto;
+  border: 0;
+  background: transparent;
+  color: var(--ink-subtle);
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  min-block-size: 28px;
+  padding: 0 0.25rem;
+  cursor: pointer;
+}
+
+.text-link-btn:hover {
+  color: var(--wax);
+}
+
+.field-hint {
+  margin: 0 0 0.2rem;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: var(--ink-subtle);
+}
+
+.passphrase-control {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+input[type="password"],
+input[type="text"],
+textarea {
+  width: 100%;
+  font: inherit;
+  font-size: max(1rem, 1em);
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.65);
+  border: 1px solid #8a7b6b;
+  border-radius: 2px;
+  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+input[type="password"],
+input[type="text"] {
+  min-height: 48px;
+  padding: 0.65rem 3rem 0.65rem 0.85rem;
+  font-family: var(--font-serif);
+  letter-spacing: 0.06em;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #8c7d6e;
+  opacity: 0.88;
+}
+
+input:hover,
+textarea:hover {
+  border-color: #665748;
+  background: rgba(255, 255, 255, 0.86);
+}
+
+input:focus-visible,
+textarea:focus-visible {
+  background: #fff;
+  border-color: var(--wax);
+  outline: 2px solid rgba(141, 25, 41, 0.35);
+  outline-offset: 1px;
+}
+
+.toggle-visibility-btn {
+  appearance: none;
+  position: absolute;
+  inset-inline-end: 4px;
+  inset-block: 4px;
+  min-inline-size: 40px;
+  min-block-size: 40px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-muted);
+  border-radius: 2px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.toggle-visibility-btn:hover {
+  color: var(--ink);
+  background: rgba(110, 90, 68, 0.08);
+}
+
+.toggle-visibility-btn[aria-pressed="false"] .icon-eye-off,
+.toggle-visibility-btn[aria-pressed="true"] .icon-eye {
+  display: none;
+}
+
+.stationery-divider {
+  border: 0;
+  border-top: 1px solid var(--paper-rule);
+  margin: 1.25rem 0 1.1rem;
+}
+
+.char-count {
+  margin-inline-start: auto;
+  font-size: 0.76rem;
+  color: var(--ink-subtle);
+  font-variant-numeric: tabular-nums;
+}
+
+#letter-body {
+  min-height: 210px;
+  resize: vertical;
+  padding: 0.85rem 0.95rem;
+  font-family: var(--font-serif);
+  line-height: 2rem;
+  border-color: rgba(138, 123, 107, 0.75);
+  /* Subtle stationery ruled lines */
+  background-color: rgba(255, 255, 255, 0.72);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(2rem - 1px),
+    rgba(196, 180, 158, 0.34) calc(2rem - 1px),
+    rgba(196, 180, 158, 0.34) 2rem
+  );
+  background-attachment: local;
+  background-position: 0 0.85rem;
+}
+
+/* Defer validation errors until after interaction */
+.error-msg {
+  display: none;
+  font-size: 0.82rem;
+  color: var(--error);
+  margin-top: 0.15rem;
+  line-height: 1.4;
+}
+
+:is(input:user-invalid, input.user-invalid-fallback, textarea:user-invalid, textarea.user-invalid-fallback) {
+  border-color: var(--error);
+  background-color: var(--error-bg);
+}
+
+.field-group:has(:is(:user-invalid, .user-invalid-fallback)) .error-msg {
+  display: block;
+}
+
+/* Seal Button */
+.seal-action-row {
+  margin-top: 1.5rem;
+  display: flex;
+  justify-content: center;
+}
+
+.seal-btn {
+  appearance: none;
+  min-inline-size: 204px;
+  min-block-size: 50px;
+  padding: 0.7rem 1.85rem;
+  border: 1px solid #67101c;
+  border-radius: 999px;
+  background: radial-gradient(circle at 30% 25%, #b22a3c 0%, var(--wax) 58%, var(--wax-deep) 100%);
+  color: #fcf7f2;
+  font-family: var(--font-serif);
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  cursor: pointer;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 224, 218, 0.42),
+    inset 0 -2px 4px rgba(56, 7, 14, 0.42),
+    0 5px 14px rgba(84, 16, 26, 0.28);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+}
+
+.seal-btn:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 224, 218, 0.45),
+    inset 0 -2px 4px rgba(56, 7, 14, 0.4),
+    0 8px 20px rgba(84, 16, 26, 0.34);
+}
+
+.seal-btn:active:not(:disabled) {
+  transform: translateY(1px) scale(0.985);
+}
+
+.seal-btn:disabled {
+  opacity: 0.72;
+  cursor: progress;
+}
+
+.seal-btn-emblem {
+  display: inline-flex;
+  opacity: 0.92;
+}
+
+/* =========================================================
+   3-Panel Folding Letter Replica (passphrase + body fold TOGETHER)
+   ========================================================= */
+.fold-letter {
+  position: absolute;
+  z-index: 6;
+  width: min(410px, 84vw);
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  transform-style: preserve-3d;
+  perspective: 1100px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.fold-panel {
+  position: relative;
+  height: 112px;
+  background-color: var(--paper);
+  border-inline: 1px solid rgba(190, 174, 152, 0.72);
+  overflow: hidden;
+  backface-visibility: hidden;
+  transform-style: preserve-3d;
+}
+
+.fold-panel-top {
+  border-top: 1px solid rgba(190, 174, 152, 0.72);
+  border-bottom: 1px dashed rgba(180, 164, 140, 0.45);
+  border-radius: 3px 3px 0 0;
+  transform-origin: center bottom;
+  z-index: 3;
+}
+
+.fold-panel-mid {
+  border-bottom: 1px dashed rgba(180, 164, 140, 0.45);
+  z-index: 2;
+}
+
+.fold-panel-bot {
+  border-bottom: 1px solid rgba(190, 174, 152, 0.72);
+  border-radius: 0 0 3px 3px;
+  transform-origin: center top;
+  z-index: 1;
+}
+
+.fold-paper-grain {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.75), rgba(244, 238, 228, 0.5));
+  pointer-events: none;
+}
+
+.fold-panel-content {
+  position: relative;
+  padding: 0.9rem 1.25rem;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
+.fold-heading-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.fold-ornament {
+  flex: 1;
+  height: 1px;
+  background: rgba(164, 142, 118, 0.35);
+}
+
+.fold-kicker {
+  font-family: var(--font-serif);
+  font-size: 0.78rem;
+  letter-spacing: 0.16em;
+  color: var(--ink-muted);
+}
+
+.fold-kicker-small {
+  font-family: var(--font-serif);
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  color: var(--ink-subtle);
+}
+
+.fold-passphrase-box {
+  font-family: var(--font-serif);
+  font-size: 0.96rem;
+  letter-spacing: 0.14em;
+  color: var(--ink);
+  padding: 0.45rem 0.75rem;
+  border: 1px solid rgba(140, 124, 106, 0.42);
+  background: rgba(255, 255, 255, 0.8);
+  border-radius: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fold-body-lines {
+  font-family: var(--font-serif);
+  font-size: 0.84rem;
+  line-height: 1.55;
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow: hidden;
+  max-height: 68px;
+}
+
+.fold-body-lines-cont {
+  color: var(--ink-muted);
+  max-height: 54px;
+}
+
+.fold-signature-line {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.45rem;
+  font-family: var(--font-serif);
+  font-size: 0.76rem;
+  color: var(--wax);
+}
+
+.fold-sig-dash {
+  width: 24px;
+  height: 1px;
+  background: rgba(141, 25, 41, 0.4);
+}
+
+.fold-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, rgba(72, 54, 38, 0.04), rgba(72, 54, 38, 0.24));
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* =========================================================
+   Realistic White Cotton Envelope + Rose Wax Seal
+   ========================================================= */
+.stage-envelope-shadow {
+  position: absolute;
+  z-index: 1;
+  width: calc(var(--env-w) * 1.04);
+  height: calc(var(--env-h) * 0.26);
+  top: calc(50% + var(--env-h) * 0.43);
+  left: 50%;
+  transform: translate(-50%, -50%) scale(0.92);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(64, 48, 30, 0.26) 0%, rgba(64, 48, 30, 0.09) 48%, transparent 74%);
+  filter: blur(8px);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.envelope {
+  position: absolute;
+  z-index: 2;
+  width: var(--env-w);
+  height: var(--env-h);
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -44%) scale(0.94);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Back sheet + inner rose-champagne tissue lining */
+.env-back {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: 4px;
+  background: var(--env-light);
+  box-shadow:
+    0 2px 5px rgba(56, 42, 28, 0.12),
+    0 18px 34px rgba(56, 42, 28, 0.18),
+    0 0 0 1px rgba(176, 162, 144, 0.36);
+  overflow: hidden;
+}
+
+.env-liner {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.45), transparent 55%),
+    repeating-linear-gradient(
+      45deg,
+      rgba(176, 148, 134, 0.07) 0 1px,
+      transparent 1px 8px
+    ),
+    linear-gradient(180deg, var(--env-liner-a) 0%, var(--env-liner-b) 100%);
+}
+
+.env-inner-grain {
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)' opacity='0.11'/%3E%3C/svg%3E");
+  mix-blend-mode: multiply;
+  opacity: 0.55;
+}
+
+/* Letter pocket slot behind front flaps */
+.env-pocket-clip {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: visible;
+  pointer-events: none;
+  /* Clip only bottom & sides once sealed; JS toggles clipping during insertion */
+  clip-path: inset(-120% 0 0 0 round 4px);
+}
+
+.sliding-packet {
+  position: absolute;
+  left: 50%;
+  top: 6%;
+  width: 86%;
+  height: 82%;
+  transform: translate(-50%, -128%);
+  background:
+    linear-gradient(160deg, #fffefb 0%, #f5efe4 100%);
+  border: 1px solid rgba(182, 166, 146, 0.72);
+  border-radius: 3px;
+  box-shadow: 0 6px 16px rgba(58, 42, 26, 0.14);
+  padding: 16% 10%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.packet-fold-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(164, 146, 122, 0.36), transparent);
+}
+
+.packet-preview-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.packet-preview-lines span {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(154, 138, 120, 0.22);
+}
+
+.packet-preview-lines span:nth-child(1) { width: 42%; }
+.packet-preview-lines span:nth-child(2) { width: 88%; }
+.packet-preview-lines span:nth-child(3) { width: 76%; }
+.packet-preview-lines span:nth-child(4) { width: 64%; }
+
+.packet-tint {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, transparent 40%, rgba(110, 88, 66, 0.08));
+}
+
+/* Front triangular pocket flaps (cotton-white paper shading) */
+.env-front {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: 4px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.env-flap-left,
+.env-flap-right,
+.env-flap-bottom {
+  position: absolute;
+  inset: 0;
+}
+
+.env-flap-left {
+  clip-path: polygon(0 0, 52% 52%, 0 100%);
+  background:
+    linear-gradient(125deg, #fdfcf9 0%, var(--env-side-l) 68%, #e9e2d6 100%);
+  filter: drop-shadow(1px 0 0 rgba(168, 152, 134, 0.22));
+}
+
+.env-flap-right {
+  clip-path: polygon(100% 0, 48% 52%, 100% 100%);
+  background:
+    linear-gradient(235deg, #f9f6f0 0%, var(--env-side-r) 66%, #e3dcd0 100%);
+  filter: drop-shadow(-1px 0 0 rgba(168, 152, 134, 0.22));
+}
+
+.env-flap-bottom {
+  clip-path: polygon(0 100%, 50% 44%, 100% 100%);
+  background:
+    linear-gradient(180deg, #fcfaf6 0%, var(--env-bottom) 42%, #ece6dc 100%);
+  filter: drop-shadow(0 -2px 5px rgba(84, 68, 50, 0.11));
+}
+
+.env-crease-overlay {
+  position: absolute;
+  inset: 0;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='cf'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23cf)' opacity='0.095'/%3E%3C/svg%3E");
+  mix-blend-mode: multiply;
+  opacity: 0.52;
+}
+
+/* Top pointed flap hinged at top edge (z-index: 1 while open behind sliding letter, jumps to 5 when closing) */
+.env-flap-top-wrap {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 58%;
+  z-index: 1;
+  perspective: 1100px;
+  perspective-origin: 50% 0%;
+  pointer-events: none;
+}
+
+.env-flap-top {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-origin: top center;
+  transform-style: preserve-3d;
+  transform: rotateX(174deg);
+}
+
+.env-flap-top-outer,
+.env-flap-top-inner {
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+/* Exterior white cotton top flap */
+.env-flap-top-outer {
+  background:
+    linear-gradient(180deg, #fefdfb 0%, #f9f6f0 64%, #eee8de 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='tf'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23tf)' opacity='0.09'/%3E%3C/svg%3E");
+}
+
+.env-flap-top-outer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  box-shadow: inset 0 -1px 0 rgba(140, 122, 102, 0.25);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.65) 0%, transparent 45%, rgba(124, 104, 82, 0.1) 100%);
+}
+
+/* Soft V-shadow cast beneath the closed top flap onto the white front pocket */
+.env-flap-shadow {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 60%;
+  z-index: 4;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  background: linear-gradient(180deg, rgba(72, 54, 34, 0.04) 40%, rgba(72, 54, 34, 0.14) 100%);
+  transform: translateY(3px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+/* Interior liner face (seen when flap is open) */
+.env-flap-top-inner {
+  transform: rotateX(180deg);
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      rgba(176, 148, 134, 0.08) 0 1px,
+      transparent 1px 8px
+    ),
+    linear-gradient(180deg, #efe2d8 0%, #f7efe8 100%);
+}
+
+/* =========================================================
+   Realistic Crimson Rose Wax Seal
+   ========================================================= */
+.wax-seal-anchor {
+  position: absolute;
+  z-index: 6;
+  width: clamp(82px, 21vw, 104px);
+  height: clamp(82px, 21vw, 104px);
+  left: 50%;
+  top: 56%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+}
+
+.wax-pool {
+  position: absolute;
+  inset: 14%;
+  border-radius: 51% 49% 54% 46% / 48% 53% 47% 52%;
+  background: radial-gradient(circle at 36% 32%, #bc3244 0%, #8c1727 52%, #4e0913 100%);
+  box-shadow:
+    inset 0 2px 5px rgba(255, 200, 196, 0.3),
+    inset 0 -3px 6px rgba(42, 4, 10, 0.5),
+    0 3px 6px rgba(64, 22, 24, 0.3);
+  transform: scale(0);
+  opacity: 0;
+}
+
+.wax-seal-disc {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  transform: scale(0.92);
+  opacity: 0;
+  filter: drop-shadow(0 5px 8px rgba(58, 14, 20, 0.36)) drop-shadow(0 1px 2px rgba(46, 12, 16, 0.32));
+}
+
+.wax-seal-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+  display: block;
+}
+
+.wax-seal-glint {
+  position: absolute;
+  inset: 8%;
+  border-radius: 50%;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.wax-seal-glint::after {
+  content: "";
+  position: absolute;
+  inset: -40%;
+  background: linear-gradient(
+    115deg,
+    transparent 38%,
+    rgba(255, 232, 224, 0.42) 50%,
+    transparent 62%
+  );
+  transform: translateX(-110%);
+  opacity: 0;
+}
+
+/* =========================================================
+   Antique Brass & Turned-Wood Wax Seal Stamp
+   ========================================================= */
+.brass-stamper {
+  position: absolute;
+  z-index: 8;
+  width: 96px;
+  height: 108px;
+  left: 50%;
+  top: 56%;
+  transform: translate(-50%, -190%) scale(1.16);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.stamper-shadow {
+  position: absolute;
+  width: 82px;
+  height: 28px;
+  left: 50%;
+  bottom: -10px;
+  transform: translateX(-50%) scale(1.4);
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(46, 20, 20, 0.34), transparent 72%);
+  filter: blur(5px);
+  opacity: 0;
+}
+
+.stamper-body {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.stamper-handle-cap {
+  width: 28px;
+  height: 18px;
+  border-radius: 50% 50% 42% 42%;
+  background: radial-gradient(circle at 35% 30%, #865236, #4a2a1a 68%, #2d180e);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+}
+
+.stamper-handle {
+  width: 26px;
+  height: 62px;
+  margin-top: -3px;
+  border-radius: 10px 10px 14px 14px;
+  background: linear-gradient(90deg, #3c2114 0%, #7d4b30 34%, #5d331d 68%, #2f180e 100%);
+  box-shadow: inset 0 -6px 8px rgba(0, 0, 0, 0.28);
+  clip-path: polygon(18% 0, 82% 0, 96% 32%, 72% 72%, 90% 100%, 10% 100%, 28% 72%, 4% 32%);
+}
+
+.stamper-collar {
+  width: 34px;
+  height: 10px;
+  margin-top: -2px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #6e5020, #e1bf7a 36%, #b2853c 68%, #5e4219);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.28);
+}
+
+.stamper-head {
+  width: 68px;
+  height: 22px;
+  margin-top: -1px;
+  border-radius: 10px 10px 50% 50% / 10px 10px 12px 12px;
+  background: linear-gradient(90deg, #6d4f22 0%, #e7c986 28%, #be9147 64%, #5d4017 100%);
+  box-shadow:
+    inset 0 2px 3px rgba(255, 244, 210, 0.5),
+    0 5px 12px rgba(42, 24, 14, 0.35);
+  position: relative;
+}
+
+.stamper-face {
+  position: absolute;
+  inset: auto 0 -3px 0;
+  height: 9px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 40%, #8c6a32, #533814);
+}
+
+/* =========================================================
+   Motion Choreography (prefers-reduced-motion respected)
+   ========================================================= */
+@media (prefers-reduced-motion: no-preference) {
+  /* Phase 1: Fold letter (passphrase + body together) */
+  .letter-stage[data-phase="folding"] .fold-letter {
+    animation: fold-letter-seq 0.72s var(--ease-paper) forwards;
+  }
+  .letter-stage[data-phase="folding"] .fold-panel-top {
+    animation: fold-top-down 0.34s var(--ease-paper) 0.08s forwards;
+  }
+  .letter-stage[data-phase="folding"] .fold-panel-top .fold-shade {
+    animation: shade-in 0.34s ease 0.08s forwards;
+  }
+  .letter-stage[data-phase="folding"] .fold-panel-bot {
+    animation: fold-bot-up 0.34s var(--ease-paper) 0.30s forwards;
+  }
+  .letter-stage[data-phase="folding"] .fold-panel-bot .fold-shade {
+    animation: shade-in 0.34s ease 0.30s forwards;
+  }
+
+  /* Envelope appears smoothly from beneath and stays visible */
+  .letter-stage[data-phase="folding"] .envelope,
+  .letter-stage[data-phase="inserting"] .envelope,
+  .letter-stage[data-phase="closing"] .envelope,
+  .letter-stage[data-phase="stamping"] .envelope,
+  .letter-stage[data-phase="sealed"] .envelope {
+    opacity: 1;
+    transform: translate(-50%, -48%) scale(1);
+    transition: opacity 0.42s ease 0.18s, transform 0.56s var(--ease-paper) 0.18s;
+  }
+
+  .letter-stage[data-phase="folding"] .stage-envelope-shadow,
+  .letter-stage[data-phase="inserting"] .stage-envelope-shadow,
+  .letter-stage[data-phase="closing"] .stage-envelope-shadow,
+  .letter-stage[data-phase="stamping"] .stage-envelope-shadow,
+  .letter-stage[data-phase="sealed"] .stage-envelope-shadow {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+    transition: opacity 0.46s ease 0.24s, transform 0.56s var(--ease-paper) 0.24s;
+  }
+
+  /* Phase 2: Folded packet slides down into white envelope */
+  .letter-stage[data-phase="inserting"] .sliding-packet {
+    animation: packet-slide-in 0.62s var(--ease-paper) forwards;
+  }
+  .letter-stage[data-phase="closing"] .sliding-packet,
+  .letter-stage[data-phase="stamping"] .sliding-packet,
+  .letter-stage[data-phase="sealed"] .sliding-packet {
+    transform: translate(-50%, 6%);
+    opacity: 0.96;
+  }
+
+  /* Phase 3: Top white cotton flap folds down smoothly in 3D */
+  .letter-stage[data-phase="closing"] .env-flap-top-wrap {
+    animation: flap-z-order 0.58s linear forwards;
+  }
+  .letter-stage[data-phase="closing"] .env-flap-top {
+    animation: flap-close 0.58s var(--ease-paper) forwards;
+  }
+  .letter-stage[data-phase="closing"] .env-flap-shadow {
+    opacity: 1;
+    transition-delay: 0.34s;
+  }
+  .letter-stage[data-phase="stamping"] .env-flap-top-wrap,
+  .letter-stage[data-phase="sealed"] .env-flap-top-wrap {
+    z-index: 5;
+  }
+  .letter-stage[data-phase="stamping"] .env-flap-top,
+  .letter-stage[data-phase="sealed"] .env-flap-top {
+    transform: rotateX(0deg);
+  }
+  .letter-stage[data-phase="stamping"] .env-flap-shadow,
+  .letter-stage[data-phase="sealed"] .env-flap-shadow {
+    opacity: 1;
+  }
+
+  /* Phase 4: Melted crimson wax pool + Brass stamp drops, presses, lifts + Rose seal revealed */
+  .letter-stage[data-phase="stamping"] .wax-pool {
+    animation: wax-pool-form 0.36s var(--ease-paper) forwards;
+  }
+  .letter-stage[data-phase="stamping"] .brass-stamper {
+    animation: stamper-press 0.92s var(--ease-paper) 0.08s forwards;
+  }
+  .letter-stage[data-phase="stamping"] .stamper-shadow {
+    animation: stamper-shadow-seq 0.92s ease 0.08s forwards;
+  }
+  .letter-stage[data-phase="stamping"] .wax-seal-disc {
+    animation: seal-reveal 0.34s var(--ease-bounce-soft) 0.30s forwards;
+  }
+  .letter-stage[data-phase="stamping"] .envelope {
+    animation: env-impact 0.28s ease 0.26s;
+  }
+
+  /* Phase 5: Sealed resting state + delicate specular glint across embossed rose */
+  .letter-stage[data-phase="sealed"] .envelope {
+    transform: translate(-50%, -48%) scale(1.01);
+  }
+  .letter-stage[data-phase="sealed"] .wax-pool {
+    opacity: 0.85;
+    transform: scale(0.96);
+  }
+  .letter-stage[data-phase="sealed"] .wax-seal-disc {
+    opacity: 1;
+    transform: scale(1);
+  }
+  .letter-stage[data-phase="sealed"] .wax-seal-glint::after {
+    animation: seal-sheen 1.1s ease 0.1s forwards;
+  }
+
+  /* Smooth entry for sealed result bar */
+  .sealed-result {
+    animation: result-rise 0.32s var(--ease-paper) both;
+  }
+}
+
+/* Reduced motion: clean instant final state with gentle opacity transition */
+@media (prefers-reduced-motion: reduce) {
+  .letter-stage[data-phase="folding"] .envelope,
+  .letter-stage[data-phase="inserting"] .envelope,
+  .letter-stage[data-phase="closing"] .envelope,
+  .letter-stage[data-phase="stamping"] .envelope,
+  .letter-stage[data-phase="sealed"] .envelope {
+    opacity: 1;
+    transform: translate(-50%, -48%) scale(1);
+    transition: opacity 0.28s ease;
+  }
+  .letter-stage[data-phase="sealed"] .stage-envelope-shadow {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  .letter-stage[data-phase="sealed"] .env-flap-top-wrap {
+    z-index: 5;
+  }
+  .letter-stage[data-phase="sealed"] .env-flap-top {
+    transform: rotateX(0deg);
+  }
+  .letter-stage[data-phase="sealed"] .env-flap-shadow {
+    opacity: 1;
+  }
+  .letter-stage[data-phase="sealed"] .wax-seal-disc {
+    opacity: 1;
+    transform: scale(1);
+  }
+  .letter-stage[data-phase="sealed"] .sliding-packet {
+    transform: translate(-50%, 6%);
+  }
+}
+
+@keyframes fold-letter-seq {
+  0%   { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  75%  { opacity: 1; transform: translate(-50%, -52%) scale(0.96); }
+  100% { opacity: 0; transform: translate(-50%, -56%) scale(0.9); }
+}
+
+@keyframes fold-top-down {
+  0%   { transform: rotateX(0deg); }
+  100% { transform: rotateX(-165deg); }
+}
+
+@keyframes fold-bot-up {
+  0%   { transform: rotateX(0deg); }
+  100% { transform: rotateX(165deg); }
+}
+
+@keyframes shade-in {
+  0%   { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@keyframes packet-slide-in {
+  0%   { transform: translate(-50%, -118%); opacity: 1; }
+  72%  { transform: translate(-50%, 10%); opacity: 1; }
+  100% { transform: translate(-50%, 6%); opacity: 0.96; }
+}
+
+@keyframes flap-z-order {
+  0%, 49% { z-index: 1; }
+  50%, 100% { z-index: 5; }
+}
+
+@keyframes flap-close {
+  0%   { transform: rotateX(174deg); }
+  100% { transform: rotateX(0deg); }
+}
+
+@keyframes wax-pool-form {
+  0%   { transform: scale(0.15); opacity: 0; }
+  65%  { transform: scale(0.96); opacity: 0.95; }
+  100% { transform: scale(0.96); opacity: 0.85; }
+}
+
+@keyframes stamper-press {
+  0%   { opacity: 0; transform: translate(-50%, -195%) scale(1.16); }
+  18%  { opacity: 1; transform: translate(-50%, -138%) scale(1.06); }
+  34%  { opacity: 1; transform: translate(-50%, -90%) scale(1); }
+  58%  { opacity: 1; transform: translate(-50%, -90%) scale(1); }
+  88%  { opacity: 1; transform: translate(-50%, -165%) scale(1.08); }
+  100% { opacity: 0; transform: translate(-50%, -205%) scale(1.14); }
+}
+
+@keyframes stamper-shadow-seq {
+  0%   { opacity: 0; transform: translateX(-50%) scale(1.55); }
+  34%  { opacity: 0.72; transform: translateX(-50%) scale(1.02); }
+  58%  { opacity: 0.72; transform: translateX(-50%) scale(1.02); }
+  100% { opacity: 0; transform: translateX(-50%) scale(1.5); }
+}
+
+@keyframes seal-reveal {
+  0%   { opacity: 0; transform: scale(0.86); }
+  55%  { opacity: 1; transform: scale(1.03); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes env-impact {
+  0%   { transform: translate(-50%, -48%) scale(1); }
+  40%  { transform: translate(-50%, -47.2%) scale(0.985); }
+  100% { transform: translate(-50%, -48%) scale(1.01); }
+}
+
+@keyframes seal-sheen {
+  0%   { opacity: 0; transform: translateX(-120%); }
+  25%  { opacity: 1; }
+  80%  { opacity: 0.9; }
+  100% { opacity: 0; transform: translateX(120%); }
+}
+
+@keyframes result-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* Adjust envelope stage height tightly when sealed so envelope + result fit above the fold */
+.letter-stage[data-phase="sealed"] {
+  min-height: calc(var(--env-h) + 1.5rem);
+}
+
+/* =========================================================
+   Sealed Result Bar + Single Copy Button
+   ========================================================= */
+.sealed-result {
+  width: min(520px, 100%);
+  padding: 1rem 1.2rem;
+  border-radius: 4px;
+  background: rgba(253, 251, 247, 0.94);
+  border: 1px solid rgba(188, 172, 150, 0.65);
+  box-shadow: 0 8px 22px rgba(60, 44, 28, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 0.72rem;
+}
+
+.seal-status {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 0.96rem;
+  text-align: center;
+  color: var(--ink);
+  min-height: 1.4em;
+}
+
+.seal-status[data-state="copied"] {
+  color: var(--success);
+}
+
+.seal-status[data-state="warn"] {
+  color: var(--wax);
+}
+
+.cipher-row {
+  display: flex;
+  align-items: stretch;
+  gap: 0.65rem;
+}
+
+.cipher-field-wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+.cipher-output {
+  height: 100%;
+  min-height: 58px;
+  padding: 0.58rem 0.75rem;
+  resize: none;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  line-height: 1.48;
+  color: var(--ink-muted);
+  background: rgba(242, 236, 226, 0.7);
+  border: 1px solid rgba(154, 138, 118, 0.45);
+  border-radius: 2px;
+  word-break: break-all;
+}
+
+/* Copy Button (single instance on page, following modern-web-guidance) */
+.copy {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+
+.copy-button {
+  appearance: none;
+  min-inline-size: 92px;
+  min-block-size: 48px;
+  padding: 0.6rem 1rem;
+  border-radius: 3px;
+  border: 1px solid var(--wax);
+  background: var(--paper);
+  color: var(--wax);
+  font-family: var(--font-sans);
+  font-size: 0.88rem;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.copy-button:hover {
+  background: rgba(141, 25, 41, 0.06);
+}
+
+.copy-button[data-copied] {
+  border-color: var(--success);
+  color: var(--success);
+  background: rgba(42, 93, 59, 0.07);
+}
+
+.copy-button[data-failed] {
+  border-color: var(--error);
+  color: var(--error);
+  background: var(--error-bg);
+}
+
+.copy-icon-wrap {
+  display: inline-flex;
+}
+
+.copy-button:not([data-copied]) .icon-check,
+.copy-button[data-copied] .icon-copy {
+  display: none;
+}
+
+/* Live-region confirmation bubble hidden via opacity (never display:none), placed cleanly below right to avoid status text overlap */
+.copy .tip {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-start: calc(100% + 8px);
+  z-index: 5;
+  transform: translateY(-4px);
+  padding: 0.28rem 0.65rem;
+  border-radius: 3px;
+  background: var(--ink);
+  color: #fffaf4;
+  font-size: 0.76rem;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.copy-button[data-copied] + .tip,
+.copy-button[data-failed] + .tip {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .copy .tip {
+    transform: none;
+    transition: opacity 0.2s ease;
+  }
+  .copy-button[data-copied] + .tip,
+  .copy-button[data-failed] + .tip {
+    transform: none;
+  }
+}
+
+.sealed-footer-actions {
+  display: flex;
+  justify-content: center;
+}
+
+.secondary-btn {
+  appearance: none;
+  min-block-size: 40px;
+  padding: 0.45rem 1.2rem;
+  border: 1px solid rgba(130, 112, 92, 0.45);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-muted);
+  font-family: var(--font-serif);
+  font-size: 0.9rem;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: color 0.18s ease, border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.secondary-btn:hover {
+  color: var(--ink);
+  border-color: var(--ink-muted);
+  background: rgba(255, 255, 255, 0.45);
+}
+
+/* =========================================================
+   Footer
+   ========================================================= */
+.site-footer {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+  padding: 0.85rem 1.25rem 1.4rem;
+  font-size: 0.75rem;
+  color: var(--ink-subtle);
+}
+
+.site-footer p {
+  margin: 0;
+}
+
+/* =========================================================
+   Mobile polish
+   ========================================================= */
+@media (max-width: 520px) {
+  .site-header {
+    padding: 0.95rem 0.95rem 0.35rem;
+    flex-wrap: wrap;
+  }
+  .letter-card {
+    padding: 1.45rem 1.2rem 1.35rem;
+  }
+  .cipher-row {
+    flex-direction: column;
+  }
+  .copy {
+    width: 100%;
+  }
+  .copy-button {
+    width: 100%;
+  }
+  .copy .tip {
+    inset-inline-end: auto;
+    inset-inline-start: 50%;
+    transform: translateX(-50%) translateY(-4px);
+  }
+  .copy-button[data-copied] + .tip,
+  .copy-button[data-failed] + .tip {
+    transform: translateX(-50%) translateY(0);
+  }
+  .sound-label {
+    display: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .icon-btn,
+  .copy-button,
+  .secondary-btn {
+    min-block-size: 44px;
+  }
+  input[type="password"],
+  input[type="text"] {
+    min-height: 52px;
+  }
+}
